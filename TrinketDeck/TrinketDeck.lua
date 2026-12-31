@@ -106,7 +106,9 @@ local function Scan()
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info and IsTrinket(info.itemID) then
                 Learn(info.itemID)
-                bags[info.itemID] = { bag = bag, slot = slot, link = info.hyperlink,
+                -- Of two the same, keep the one that still has to move.
+                local twin = bags[info.itemID]
+                bags[info.itemID] = twin and char.bag and twin.bag ~= char.bag and twin or { bag = bag, slot = slot, link = info.hyperlink,
                     icon = info.iconFileID, bound = info.isBound, locked = info.isLocked }
             end
         end
@@ -173,7 +175,7 @@ end
 -- Spare trinkets can all live in one bag. Moves one item per step.
 local function GatherStep()
     if sim or not char.bag then return false end
-    if GetCursorInfo() then return true end
+    if GetCursorInfo() or SpellIsTargeting and SpellIsTargeting() then return true end -- G21
     gatherSteps = gatherSteps + 1
     if gatherSteps > 40 then return false end
     for _, home in pairs(bags) do
@@ -197,12 +199,13 @@ end
 
 -- HORIZON 2: what this add-on asked for lately, so a trinket put on any other
 -- way (from the bags or the character window) can be told apart.
-HZ.sent, HZ.lastWorn = {}, {}
+HZ.sent, HZ.lastWorn, HZ.readAt = {}, {}, {}
 function HZ.Sent(slot, id) HZ.sent[slot] = { id, GetTime() } end
 
 -- HORIZON 3: nothing can be put on in the middle of a cast.
 function HZ.Casting()
     if sim then return false end
+    if SpellIsTargeting and SpellIsTargeting() then return true end -- G21: a poison or Disenchant would hit the trinket
     for _, info in ipairs({ UnitCastingInfo or false, UnitChannelInfo or false }) do
         local name = info and info("player")
         if issecretvalue and issecretvalue(name) then return false end
@@ -211,10 +214,55 @@ function HZ.Casting()
     return false
 end
 
+-- G21: on a vanilla client a feigning hunter counts as dead, which kept a
+-- Feign Death swap from ever going on.
+function HZ.Dead()
+    if not UnitIsDeadOrGhost("player") then return false end
+    if UnitIsGhost and UnitIsGhost("player") then return true end
+    if UnitIsFeignDeath and UnitIsFeignDeath("player") then return false end
+    local auras = C_UnitAuras
+    return not (auras and auras.GetPlayerAuraBySpellID and auras.GetPlayerAuraBySpellID(5384))
+end
+
+-- G21: a trinket the game refuses twice in a row (level, class, only one like it
+-- allowed) sits out for 5 seconds, then 10, 20 and so on, so the next in the ranking gets on.
+HZ.fails, HZ.rest = {}, {}
+function HZ.Refused()
+    for slot, id in pairs(queue) do
+        if auto[slot] then
+            local n = (HZ.fails[id] or 0) + 1
+            HZ.fails[id] = n
+            if n > 1 then HZ.rest[id] = GetTime() + math.min(600, 5 * 2 ^ (n - 2)) end
+        end
+    end
+end
+function HZ.Resting(id) return not sim and (HZ.rest[id] or 0) > GetTime() end
+
+-- G21: a trinket that binds when worn asks first. Ask once, wait for the answer,
+-- and take No for an answer. True while the question is open.
+function HZ.Asking()
+    local ask = HZ.ask
+    if not ask or queue[ask.slot] ~= ask.id or not StaticPopup_Visible then return false end
+    if StaticPopup_Visible("EQUIP_BIND") or StaticPopup_Visible("EQUIP_BIND_TRADEABLE") or StaticPopup_Visible("EQUIP_BIND_REFUNDABLE") then
+        ask.seen = GetTime()
+        Say("Click Okay on the popup to put it on.", GOLD)
+        return true
+    end
+    if not ask.seen then return false end
+    if GetTime() - ask.seen < 1.5 then return true end -- you may have said yes
+    HZ.ask, HZ.rest[ask.id] = nil, GetTime() + 600
+    queue[ask.slot], auto[ask.slot], tries = nil, nil, 0
+    Say(ItemName(ask.id) .. " stays in your bags.")
+    return true
+end
+
 local function HasQueue() return queue[TOP] ~= nil or queue[BOTTOM] ~= nil end
 
-local function ClearSlot(slot) queue[slot], auto[slot] = nil, nil end
-local function ClearQueue() wipe(queue); wipe(auto) end
+local function ClearSlot(slot)
+    queue[slot], auto[slot] = nil, nil
+    if HZ.ask and HZ.ask.slot == slot then HZ.ask = nil end -- answered or called off
+end
+local function ClearQueue() wipe(queue); wipe(auto); HZ.ask = nil end
 local function HasManual()
     return (queue[TOP] and not auto[TOP]) or (queue[BOTTOM] and not auto[BOTTOM]) or false
 end
@@ -222,6 +270,7 @@ end
 local function FinishSlot(slot)
     local id = queue[slot]
     ClearSlot(slot)
+    HZ.fails[id], HZ.rest[id] = nil, nil -- G21
     tries = 0
     Say(ItemName(id) .. " is on (" .. SLOT_NAME[slot] .. ").", TEAL)
     if char.bag then gathering, gatherSteps = true, 0 end
@@ -231,7 +280,7 @@ Process = function()
     for _, slot in ipairs({ TOP, BOTTOM }) do
         if queue[slot] and Worn(slot) == queue[slot] then FinishSlot(slot) end
     end
-    if not HasQueue() or InFight() or UnitIsDeadOrGhost("player") then return end
+    if not HasQueue() or InFight() or not sim and HZ.Dead() then return end
     if HZ.Casting() then return end -- HORIZON 3: wait, and don't count it as a failed try
 
     for _, slot in ipairs({ TOP, BOTTOM }) do
@@ -242,6 +291,7 @@ Process = function()
     end
 
     if sim then return sim.PutOn() end
+    if HZ.Asking() then return end -- G21
 
     -- Trading places between the two worn slots comes first and goes alone.
     for _, slot in ipairs({ TOP, BOTTOM }) do
@@ -266,8 +316,9 @@ Process = function()
             C_Item.EquipItemByName(home.link, slot)
             home.locked = true
             sent = true
-            if home.bound == false then
-                Say("Click Yes on the bind popup to finish.", GOLD)
+            if home.bound == false then -- G21: one question at a time
+                HZ.ask = { slot = slot, id = queue[slot] }
+                break
             end
         end
     end
@@ -283,6 +334,7 @@ StartWorker = function()
             if tries >= 16 then
                 Say(char.ranked and not HasManual() and "That swap was blocked. Trying again soon."
                     or "The game wouldn't let me put that on.", GOLD)
+                HZ.Refused() -- G21
                 ClearQueue()
                 tries = 0
                 rankRetryAt = GetTime() + 5
@@ -344,6 +396,7 @@ end
 local effectTimes = {}
 local function EffectTime(id)
     if effectTimes[id] then return effectTimes[id] end
+    if (HZ.readAt[id] or -9) > GetTime() - 5 then return 0 end -- G21: nothing found just now
     local data = C_TooltipInfo and C_TooltipInfo.GetItemByID(id)
     if not data or not data.lines or #data.lines < 2 then return 0 end -- not loaded yet
     local best = 0
@@ -354,7 +407,7 @@ local function EffectTime(id)
             text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
             if text:find("^%s*Use:") then
                 text = text:gsub("%b()", ""):lower()
-                for _, word in ipairs({ "for", "lasts", "next" }) do
+                for _, word in ipairs({ "for", "lasts", "next", "within", "or" }) do
                     for n, unit in text:gmatch(word .. " (%d+) (%a+)") do
                         n = tonumber(n)
                         if unit:find("^min") then best = math.max(best, n * 60)
@@ -364,7 +417,7 @@ local function EffectTime(id)
             end
         end
     end
-    effectTimes[id] = best
+    if best > 0 then effectTimes[id] = best else HZ.readAt[id] = GetTime() end -- G21: the text can load late
     return best
 end
 
@@ -415,7 +468,8 @@ RankStep = function()
     local fixed = false
     for _, slot in ipairs({ TOP, BOTTOM }) do
         local id = Locked(slot)
-        if id and Worn(slot) ~= id and queue[slot] ~= id then
+        local only = id and char.lock[Other(slot)] == id and Worn(Other(slot)) == id and not bags[id] -- one left of two
+        if id and Worn(slot) ~= id and queue[slot] ~= id and not only and not HZ.Resting(id) then
             queue[slot], auto[slot] = id, true
             tries, fixed = 0, true
         end
@@ -462,7 +516,7 @@ RankStep = function()
     for _, wantReady in ipairs({ true, false }) do
         for _, id in ipairs(char.rank) do
             if #best == #free then break end
-            if Owned(id) and not taken[id] then
+            if Owned(id) and not taken[id] and (not HZ.Resting(id) or Worn(TOP) == id or Worn(BOTTOM) == id) then -- G21
                 local _, left = CooldownOf(id)
                 if (left <= EQUIP_LOCK) == wantReady then table.insert(best, id) end
             end
@@ -538,6 +592,7 @@ end
 local function RanksChanged()
     Click(true)
     rankRetryAt = 0
+    wipe(HZ.rest) -- G21: you changed the list, so try them all again
     RankStep()
     Go()
 end
@@ -561,7 +616,8 @@ local function Pick(id, slot)
     end
     tries = 0
     if queue[slot] == id or Worn(slot) == id then
-        if queue[slot] then Say("Swap cancelled."); Click(false) end
+        if queue[slot] then Say("Swap cancelled."); Click(false)
+        else Say(ItemName(id) .. " is already on (" .. SLOT_NAME[slot] .. ").", TEAL) end
         ClearSlot(slot)
         if Worn(slot) == id then Hold(slot, id) end
         Refresh()
@@ -573,7 +629,8 @@ local function Pick(id, slot)
     Hold(slot, id)
     Click(true)
     if InFight() then Say(WaitingText(), GOLD)
-    elseif HZ.Casting() then Say("Lined up. Goes on when your cast ends.", GOLD) end -- HORIZON 3
+    elseif HZ.Casting() then Say("Lined up. Goes on when your cast ends.", GOLD) -- HORIZON 3
+    elseif not sim and HZ.Dead() then Say("Lined up. Goes on when you're alive again.", GOLD) end
     Go()
 end
 
@@ -596,8 +653,9 @@ end
 function Ease.PairBack(index)
     local set, was = char.sets[index], char.before
     if not set or not was or was.pair ~= index or not Ease.PairOn(set) then return end
-    if was[TOP] == Worn(TOP) and was[BOTTOM] == Worn(BOTTOM) then return end
-    return was
+    for _, slot in ipairs({ TOP, BOTTOM }) do -- an empty slot can't be put back
+        if was[slot] and was[slot] ~= Worn(slot) then return was end
+    end
 end
 
 local function WearSet(index, byRule)
@@ -629,7 +687,7 @@ local function WearSet(index, byRule)
     ClearQueue()
     tries = 0
     Scan()
-    local missing
+    local missing, stuck
     for _, slot in ipairs({ TOP, BOTTOM }) do
         local id = set[slot]
         if back and Managed(slot) then
@@ -639,6 +697,8 @@ local function WearSet(index, byRule)
         elseif id and not Locked(slot) and LockedSlot(id) ~= Other(slot) then
             if Worn(slot) ~= id then queue[slot], auto[slot] = id, byRule end
             if not byRule then Hold(slot, id) end
+        elseif id and Worn(slot) ~= id then
+            stuck = Locked(slot) and slot or Other(slot)
         end
     end
     if not byRule then Click(true) end
@@ -649,12 +709,16 @@ local function WearSet(index, byRule)
     elseif HasQueue() then
         char.before = { pair = index, [TOP] = Worn(TOP), [BOTTOM] = Worn(BOTTOM) }
     end
-    if back and not missing and not InFight() then
-        Say("Putting back what you wore before.", TEAL)
+    if back and not missing then
+        Say(char.ranked and "Ranked swap is choosing again." or InFight() and "What you wore before goes back on when combat drops."
+            or "Putting back what you wore before.", TEAL)
     elseif missing then
         Say(ItemName(missing) .. " isn't in your bags.", GOLD)
     elseif not HasQueue() then
-        if not byRule then Say(SET_NAMES[index] .. " is already on.", TEAL) end
+        if stuck and not byRule then
+            Say("The " .. SLOT_NAME[stuck] .. " slot is locked. Click its padlock to unlock.", GOLD)
+            Pixel.Refuse(stuck)
+        elseif not byRule then Say(SET_NAMES[index] .. " is already on.", TEAL) end
     elseif InFight() then
         Say(SET_NAMES[index] .. ": " .. WaitingText(), GOLD)
     end
@@ -687,12 +751,14 @@ local function LeftCombat()
 end
 
 -- Ties a trinket to a slot, or frees it when slot is nil.
-local function SetLock(id, slot)
-    local old = LockedSlot(id)
+-- from: the slot it leaves, when two the same are on and it can't be told from the id.
+local function SetLock(id, slot, from)
+    local old = from or LockedSlot(id)
     if old then char.lock[old] = nil; ClearSlot(old); hold[old] = nil end
     if slot then
         char.lock[slot] = id
         ClearSlot(slot)
+        if queue[Other(slot)] == id then ClearSlot(Other(slot)); hold[Other(slot)] = nil end
         hold[slot] = nil
         Say(ItemName(id) .. " is locked in the " .. SLOT_NAME[slot] .. " slot.", TEAL)
     else
@@ -706,9 +772,9 @@ end
 
 local function ToggleLock(slot)
     local id = Locked(slot)
-    if id then return SetLock(id, nil) end
+    if id then return SetLock(id, nil, slot) end
     if not Worn(slot) then return Say("There's no trinket there to lock.", GOLD) end
-    SetLock(Worn(slot), slot)
+    SetLock(Worn(slot), slot, Worn(TOP) == Worn(BOTTOM) and slot or nil)
 end
 
 ---------------------------------------------------------------- styles
@@ -806,7 +872,7 @@ do
             slot = { w = 78, h = 78, x = { 25, 205 }, y = -40, mask = file .. "mask", base = file .. "base", rim = file .. "rim", lit = file .. "lit",
                 wait = accent, locked = bright, lock = { (letter == "w" or letter == "l" or letter == "u") and "BOTTOMLEFT" or "TOPLEFT", -8, (letter == "w" or letter == "l" or letter == "u") and -5 or 1 }, next = { 34, 34, 5, -5 }, hover = 1.02 },
             spot = { w = 36, h = 36, mask = spare .. "mask", base = spare .. "base", rim = spare .. "rim", lit = spare .. "lit", tint = metal, wait = accent, hover = 1.07 },
-            main = { 308, 178 }, bench = { x = 25, y = -2, px = 44.4, py = 43, lean = 0, tail = letter == "l" and 52 or 44, foot = "CENTER", footY = 3 },
+            main = { 308, 178 }, bench = { x = 25, y = -2, px = 44.4, py = 43, lean = 0, tail = letter == "l" and 52 or (letter == "s" or letter == "i") and 50 or 44, foot = "CENTER", footY = 3 },
             title = { "LEFT", 26, -20 }, rank = { 109, -42, 90, 44 }, gear = { 264, -20, 16 },
             sets = { { 24, -126 }, { 113, -126 }, { 202, -126 }, { 24, -152 }, { 113, -152 }, { 202, -152 }, w = 82, h = 23, align = "CENTER" },
             button = button, row = { file = button.file, margin = button.margin, color = Mix(dark, metal, .45) },
@@ -911,6 +977,7 @@ local function Panel(frame, mainPanel)
     band:SetPoint("TOPLEFT", 14, -12)
     band:SetPoint("TOPRIGHT", -18, -12)
     band:SetHeight(26)
+    frame.band = band
     -- The class themes: a surface and its engraved edge. The main panel grows
     -- with your trinkets, so its picture stretches only through its straight middle.
     local surface, edge = {}, {}
@@ -1077,11 +1144,11 @@ end
 
 ---------------------------------------------------------------- motion
 
-local tweens, bits, spare = {}, {}, {}
+local tweens, bits = {}, {}
 local fx, driver
 local clock = 0
 
-local function Moving() return db.motion and main and main:IsVisible() end
+local function Moving() return db.motion and not Pixel.stopping and main and main:IsVisible() end
 local function EaseOut(k) return 1 - (1 - k) ^ 3 end
 local function EaseBoth(k) return k * k * (3 - 2 * k) end
 local function Spring(k) return 1 - math.cos(k * math.pi * 2.3) * math.exp(-4.6 * k) * (1 - k) end
@@ -1089,7 +1156,7 @@ local function Spring(k) return 1 - math.cos(k * math.pi * 2.3) * math.exp(-4.6 
 -- Runs step(0..1) over some seconds. A new tween with the same key replaces the old.
 local function Tween(owner, key, seconds, step, done, delay)
     for i = #tweens, 1, -1 do
-        if tweens[i].owner == owner and tweens[i].key == key then table.remove(tweens, i) end
+        if tweens[i].owner == owner and tweens[i].key == key then table.remove(tweens, i).gone = true end
     end
     if not Moving() then
         step(1)
@@ -1103,12 +1170,14 @@ end
 -- One short-lived shape: a ring, puff of smoke, drop, shard or slash.
 local function Emit(o)
     if not Moving() or #bits > 160 then return end
-    local t = table.remove(spare) or fx:CreateTexture(nil, "ARTWORK")
+    -- In the class themes the rings around a worn trinket stay behind the words.
+    local layer = T.fine and o.to.slot and Pixel.behind or fx
+    local t = table.remove(layer.spare) or layer:CreateTexture(nil, "ARTWORK")
     t:SetTexture(ART .. o.art)
     t:SetVertexColor(o.c[1], o.c[2], o.c[3])
     t:SetAlpha(0)
     t:Show()
-    o.t, o.tex = -(o.delay or 0), t
+    o.t, o.tex, o.spare = -(o.delay or 0), t, layer.spare
     o.x, o.y, o.vx, o.vy, o.turn = o.x or 0, o.y or 0, o.vx or 0, o.vy or 0, o.turn or 0
     table.insert(bits, o)
 end
@@ -1167,6 +1236,7 @@ local function Pose(b)
 end
 
 local function Pop(b, seconds, curve)
+    b.flip, b.dx = 1, 0 -- a move this one cuts short must not leave its turn or shake behind
     Tween(b, "pop", seconds, function(k) curve(k); Pose(b) end)
 end
 
@@ -1176,7 +1246,7 @@ local function Animate(dt)
     for i, a in ipairs(tweens) do running[i] = a end
     for _, a in ipairs(running) do
         a.t = a.t + dt
-        if a.t >= 0 then
+        if a.t >= 0 and not a.gone then -- one that ended or was replaced this frame stays ended
             local k = math.min(1, a.t / a.seconds)
             if k == 1 then
                 for i = #tweens, 1, -1 do if tweens[i] == a then table.remove(tweens, i) end end
@@ -1193,7 +1263,7 @@ local function Animate(dt)
             if f <= 0 then
                 o.tex:Hide()
                 o.tex:SetRotation(0)
-                table.insert(spare, o.tex)
+                table.insert(o.spare, o.tex)
                 table.remove(bits, i)
             else
                 o.vy = o.vy - (o.fall or 0) * dt
@@ -1214,15 +1284,25 @@ end
 local function StopMotion()
     local running = tweens
     tweens = {}
+    Pixel.stopping = true -- so the last step of one move doesn't start another
     for _, a in ipairs(running) do
+        a.gone = true
         a.step(1)
         if a.done then a.done() end
     end
+    Pixel.stopping = nil
     for i = #bits, 1, -1 do
         bits[i].tex:Hide()
         bits[i].tex:SetRotation(0)
-        table.insert(spare, bits[i].tex)
+        table.insert(bits[i].spare, bits[i].tex)
         table.remove(bits, i)
+    end
+    -- What floats and throbs all the time comes to rest too.
+    for _, b in pairs(equipped) do
+        b.dy, b.next.dy, b.next.scale = 0, 0, 1
+        b.lit:SetAlpha(1)
+        Pose(b)
+        Pose(b.next)
     end
 end
 
@@ -1595,7 +1675,11 @@ function Pixel.Change(b, old, new, into)
             passed[at] = true
             return true
         end, accent, metal)
-    end, function() Pixel.EndChange(b) end)
+    end, function()
+        Pixel.EndChange(b)
+        -- Putting on a usable trinket starts its 30 second lock. The shade for that waits for the picture.
+        Tween(b, "veil", .3, function(k) b.veil:SetAlpha(.7 * k) end)
+    end)
 end
 
 Pixel.quiet = {
@@ -1677,6 +1761,7 @@ local function PlaySwap(b, old, new)
     local moves = T.moves
     b.landing = (b.landing or 0) + 1
     local mine = b.landing
+    b.fresh = GetTime() + .9 -- the dark cooldown shape waits until the new picture has landed
     local function Land()
         if b.landing ~= mine then return end
         b.icon:SetAlpha(1)
@@ -1834,6 +1919,10 @@ local function DressIcon(b, kind)
         b.key:ClearAllPoints()
         b.keyState = nil -- COMPASS 2
         b.key:SetPoint(kind == "slot" and "BOTTOM" or "TOPRIGHT", kind == "slot" and 0 or -2, kind == "slot" and (T.slot.tag and 18 or 6) or -1)
+        if not T.slot.tag then -- no bar behind it, so it needs an outline
+            b.tag.flags = "OUTLINE"
+            b.tag:SetFont(b.tag.file, b.tag.size, b.tag.flags)
+        end
         b.tag:ClearAllPoints()
         b.tag:SetPoint("BOTTOM", T.slot.tag and -5 or 0, T.slot.tag and 1 or 4)
     end)
@@ -1891,13 +1980,14 @@ end
 local function DrawWipe(b)
     local start, duration = b.coolStart, b.coolLength
     local left = start and (start + duration - GetTime()) / duration or 0
-    b.veil:SetShown(T.fine ~= nil and left > 0 and not b.working)
-    if not T[b.kind].wipe or left <= 0 or not b:IsShown() or b.working then -- PIXEL 1
+    b.veil:SetShown(T.fine ~= nil and left > 0 and not b.working and not b.changing)
+    local since = GetTime() - (b.fresh or 0)
+    if not T[b.kind].wipe or left <= 0 or since <= 0 or not b:IsShown() or b.working then -- PIXEL 1
         b.wipe:Hide()
         return
     end
     local w, h = b.art:GetSize()
-    left = math.min(1, left)
+    left = math.min(1, left, since / .3)
     b.wipe:ClearAllPoints()
     if T == STYLES.strike then
         b.wipe:SetSize(w * 1.4, h)
@@ -1957,7 +2047,14 @@ function Ease.TipItem(tip, label, id)
     if id and not Owned(id) then tip:AddLine(words .. " (not with you)", 1, .5, .4) else tip:AddLine(words, 1, 1, 1) end
 end
 
+-- Help that is open keeps up when a swap lands or a profile is saved.
+function Ease.KeepTip()
+    if not hovered or not hovered:IsVisible() or Ease.carried or Ease.box and Ease.box:IsShown() then return end
+    Ease.Retip(hovered)
+end
+
 -- COMPASS 3: after a click the help says what the next click does.
+-- The same for buttons that write their help themselves.
 function Ease.Retip(b)
     if hovered ~= b or binding or b.described then return end
     Ease.Tip(b)
@@ -2332,18 +2429,23 @@ EndPractice = function(why)
     Ease.HideTour()
     options:Hide()
     ranks:Hide()
-    local kept = sim.kept
+    local kept, held, hidden = sim.kept, sim.held, sim.hidden
+    if sim.gather then gathering, gatherSteps = true, 0 end
     char, sim = sim.char, nil
     -- Names and settings go back to how you had them.
     for i = 1, 6 do SET_NAMES[i] = char.names[i] or Ease.PAIR_NAMES[i] end
     ClearTimings()
+    for slot, was in pairs(held) do if Worn(slot) == was.id then hold[slot] = was end end -- G21: still your pick
     local sized = db.scale ~= kept.scale
     for key, value in pairs(kept) do if key ~= "style" then db[key] = value end end
     if sized then ApplyLayout() end
+    if not db.motion then StopMotion() end
     if db.style ~= kept.style then ApplyStyle(kept.style) else Ease.Fade() end
     Say(why or "Demo over. Your own trinkets are back.", TEAL)
     Refresh()
     Go()
+    -- You went into stealth meanwhile, and only the demo noticed.
+    if why ~= "" and not hidden and IsStealthed() and char.stealthSet then WearSet(char.stealthSet, true) end
 end
 
 StartPractice = function()
@@ -2351,13 +2453,13 @@ StartPractice = function()
     if InFight() then return Say("The demo has to wait until you're out of combat.", GOLD) end
     if binding then SetBinding(false) end
     if HasQueue() then return Say("A swap is still going on. Try again in a moment.", GOLD) end
-    local mine = { fight = false, worn = {}, bag = {}, cool = {}, names = {}, char = char,
+    local mine = { fight = false, worn = {}, bag = {}, cool = {}, names = {}, char = char, held = CopyTable(hold), hidden = IsStealthed(), gather = gathering,
         kept = { scale = db.scale, ground = db.ground, style = db.style, sound = db.sound, motion = db.motion, locked = db.locked }, PutOn = SimPutOn, Use = SimUse }
     -- Your own trinkets first, then samples until there's enough to play with.
     Scan()
     local all = {}
     for _, slot in ipairs({ TOP, BOTTOM }) do
-        if Worn(slot) then table.insert(all, Worn(slot)) end
+        if Worn(slot) and not Find(all, Worn(slot)) then table.insert(all, Worn(slot)) end
     end
     for _, id in ipairs(order) do
         if not Find(all, id) then table.insert(all, id) end
@@ -2375,10 +2477,12 @@ StartPractice = function()
     end
     local sets = {}
     for i, first in ipairs({ 3, 1, 5, 7, 2 }) do
-        sets[i] = char.sets[i] or { [TOP] = all[first], [BOTTOM] = all[first + 1] }
+        -- The fourth is the one it wears, so it needs two that are here and not on.
+        sets[i] = i ~= 4 and char.sets[i] or { [TOP] = all[first], [BOTTOM] = all[first + 1] }
     end
     char = { order = CopyTable(all), rank = {}, sets = CopyTable(sets), keys = char.keys, keyItem = char.keyItem, names = CopyTable(char.names),
         lock = {}, keep = {}, rankSlots = "both", ranked = false }
+    char.names[6], SET_NAMES[6] = nil, nil
     sim = mine
     gathering = false
     ClearTimings()
@@ -2432,7 +2536,7 @@ local function Type(word)
 end
 
 local TOUR = {
-    { "Swapping", "Welcome. These are sample trinkets, so nothing you own is used or swapped.", nil, Tidy, 4.5 },
+    { "Swapping", "Welcome. This is all pretend, so nothing you own is used or swapped.", nil, Tidy, 4.5 },
     { "Swapping", "Click a trinket to put it in your top slot.", SpotAt(3), function() Pick(spots[3].id, TOP) end, 4.5 },
     { "Swapping", "Shift-click to put one in your bottom slot.", SpotAt(4), function() Pick(spots[4].id, BOTTOM) end, 4.5 },
     { "Swapping", "Now you're in a fight. The game doesn't allow swaps in combat.", nil, Fight(true), 4 },
@@ -2466,11 +2570,12 @@ local TOUR = {
     { "Settings", "When I stealth, wear: puts a profile on as you go into stealth, or after a Vanish.", RowOf("When I stealth, wear"), function() char.stealthSet = 1; RefreshOptions() end, 5.5 },
     { "Settings", "After combat, wear: puts a profile on when a fight ends, ready for the next one.", RowOf("After combat, wear"), function() char.stealthSet, char.afterSet = nil, 2; RefreshOptions() end, 5.5 },
     { "Settings", "Keep spares in: moves your spare trinkets into one bag.", RowOf("Keep spares in"), function() char.afterSet = nil; RefreshOptions() end, 4.5 },
-    { "Settings", "Size: click for bigger, right-click for smaller.", RowOf("Size"), function() db.scale = math.min(1.5, db.scale + .1); ApplyLayout(); RefreshOptions() end, 3.5 },
-    { "Settings", "Background: how solid the panel is, all the way down to clear.", RowOf("Background"), function()
+    { "Settings", "Size: click for bigger, right-click for smaller.", RowOf("Size"), function() db.scale = db.scale + (db.scale >= 1.45 and -.1 or .1); ApplyLayout(); RefreshOptions() end, 3.5 },
+    { "Settings", function() return T == STYLES.float and "Background: how solid the panel is. Your No panel theme has none, so nothing changes here."
+        or "Background: how solid the panel is, all the way down to clear." end, RowOf("Background"), function()
         db.scale = sim.kept.scale
         ApplyLayout()
-        db.ground = .4
+        db.ground = db.ground > .4 and .4 or db.ground > 0 and 0 or 1 -- always something to see
         Ease.Fade()
         RefreshOptions()
     end, 5 },
@@ -2488,6 +2593,7 @@ local function BuildTour()
     caption:SetClampedToScreen(true)
     caption:EnableMouse(true)
     Panel(caption)
+    caption.band:SetHeight(19) -- Strike's red bar ends above the first line of words
     caption.title = Text(caption, 12, "bold")
     caption.title:SetPoint("TOPLEFT", 24, -14)
     caption.words = Text(caption, 11, "window")
@@ -2543,6 +2649,10 @@ local function PointAt(target, act)
         pointer:Hide()
         return act and act()
     end
+    -- Its place is kept in its own scale, so a new size must not throw it across the screen.
+    local grown = (pointer.scale or db.scale) / db.scale
+    if pointer.x then pointer.x, pointer.y = pointer.x * grown, pointer.y * grown end
+    pointer.scale = db.scale
     pointer:SetScale(db.scale)
     if not pointer:IsShown() then pointer.x, pointer.y = x + 60, y - 60 end
     local fromX, fromY, mine = pointer.x, pointer.y, sim
@@ -2560,6 +2670,13 @@ local function PointAt(target, act)
             pointer.ring:SetAlpha(1 - k)
         end)
         act()
+        if pointer.scale ~= db.scale and target:IsVisible() then -- the panel changed size: stay on the target
+            pointer.scale = db.scale
+            pointer:SetScale(db.scale)
+            pointer.x, pointer.y = target:GetCenter()
+            pointer:ClearAllPoints()
+            pointer:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pointer.x, pointer.y)
+        end
     end)
 end
 
@@ -2572,16 +2689,19 @@ function Ease.TourStep(mine, at)
     mine.at, mine.turn = at, (mine.turn or 0) + 1
     local turn = mine.turn
     caption.title:SetText("Demo: " .. step[1])
-    caption.words:SetText(step[2])
+    caption.words:SetText(type(step[2]) == "function" and step[2]() or step[2])
     caption.count:SetText(at .. " of " .. #TOUR)
     caption:SetScale(db.scale)
     caption:ClearAllPoints()
     -- Above the panel, or below it when there's no room.
     local top, room = case:GetTop(), UIParent:GetTop()
+    -- It's a little wider than the panel, so it leans away from the window beside it.
+    local beside = (step[1] == "Ranked" and ranks or options):GetWidth() + 6
+    local lean = ((main:GetRight() or 0) + beside) * db.scale > UIParent:GetWidth() and 10 or -10
     if top and room and top * db.scale + 154 * db.scale > room then
-        caption:SetPoint("TOP", case, "BOTTOM", 0, -30)
+        caption:SetPoint("TOP", case, "BOTTOM", lean, -30)
     else
-        caption:SetPoint("BOTTOM", case, "TOP", 0, 42)
+        caption:SetPoint("BOTTOM", case, "TOP", lean, 42)
     end
     caption:Show()
     local target = step[3] and step[3]()
@@ -2608,10 +2728,13 @@ local function BindKey(target, key)
         if name == target:GetName() then char.keys[old], char.keyItem[old] = nil, nil end -- COMPASS 2
     end
     if key then
-        local replaced = GetBindingAction(key)
+        local replaced, mine = GetBindingAction(key), _G[char.keys[key] or ""]
+        mine = mine and (mine.pair and SET_NAMES[mine.pair] or mine.slot and "the " .. SLOT_NAME[mine.slot] .. " slot" or mine.kind and ItemName(mine.id) or "another button")
         char.keys[key] = target:GetName()
         char.keyItem[key] = target.kind == "spot" and target.id or nil -- COMPASS 2
-        if replaced and replaced ~= "" then
+        if mine then
+            Say(key .. " set. It was on " .. mine .. ".", GOLD)
+        elseif replaced and replaced ~= "" then
             Say(key .. " set. It replaces: " .. (GetBindingName(replaced) or replaced), GOLD)
         else
             Say(key .. " set.", TEAL)
@@ -2716,7 +2839,7 @@ function Ease.Aims()
     if not id or not slot or Locked(slot) or LockedSlot(id) then return end
     if Worn(slot) == id or queue[slot] == id then return end
     -- The other slot's trinket would trade places.
-    local other = Worn(Other(slot)) == id and Worn(slot) or nil
+    local other = Worn(Other(slot)) == id and not bags[id] and Worn(slot) or nil
     if slot == TOP then return id, other end
     return other, id
 end
@@ -2744,12 +2867,17 @@ end
 function Ease.SpotTip(tip, id)
     local slot = Worn(TOP) == id and TOP or Worn(BOTTOM) == id and BOTTOM
     if slot then tip:AddLine("On now, " .. SLOT_NAME[slot] .. " slot", 1, 1, 1) end
-    if LockedSlot(id) then
+    local lined = queue[TOP] == id and not auto[TOP] and TOP or queue[BOTTOM] == id and not auto[BOTTOM] and BOTTOM
+    if lined then
+        Hint(tip, "Lined up for the " .. SLOT_NAME[lined] .. " slot.  " .. (Ease.SlotFor(id, TOP) == lined and "Click: cancel" or "Shift-click: cancel.  Click: top slot instead"))
+    elseif LockedSlot(id) then
         Hint(tip, "Locked in place. Click its padlock to unlock")
     elseif Locked(TOP) and Locked(BOTTOM) then
         Hint(tip, "Both slots are locked. Click a padlock to free one")
     elseif Locked(TOP) or Locked(BOTTOM) then
         Hint(tip, "Click: " .. SLOT_NAME[Locked(TOP) and BOTTOM or TOP] .. " slot (the other is locked)")
+    elseif slot and not bags[id] and not queue[slot] then
+        Hint(tip, slot == TOP and "Shift-click: bottom slot" or "Click: top slot")
     else
         Hint(tip, "Click: top slot.  Shift-click: bottom slot")
     end
@@ -2810,7 +2938,9 @@ function Make.Equipped(slot)
     b.next:RegisterForClicks("AnyUp")
     b.next:SetScript("OnClick", function(self, button)
         if button == "RightButton" then return Describe(self, queue[slot]) end
-        if auto[slot] and char.ranked then
+        if queue[slot] == Locked(slot) then
+            return Say("The " .. SLOT_NAME[slot] .. " slot is locked. Click its padlock to unlock.", GOLD)
+        elseif auto[slot] and char.ranked then
             return Say("Ranked swap picked this one. Turn Ranked off to stop it.", GOLD)
         end
         ClearSlot(slot)
@@ -2824,7 +2954,8 @@ function Make.Equipped(slot)
     b.next:SetScript("OnEnter", function(self)
         Ease.Tip(self)
         GameTooltip:SetText("Next: " .. ItemName(queue[slot]))
-        Hint(GameTooltip, auto[slot] and char.ranked and "Picked by ranked swap.  Right-click: description"
+        Hint(GameTooltip, queue[slot] == Locked(slot) and "Locked in this slot, so it goes back on.  Right-click: description"
+            or auto[slot] and char.ranked and "Picked by ranked swap.  Right-click: description"
             or "Click: cancel this swap.  Right-click: description")
         GameTooltip:Show()
     end)
@@ -2865,7 +2996,7 @@ function Make.Equipped(slot)
         lock:SetPoint(mirror and T.slot.lock[1]:gsub("LEFT", "RIGHT") or T.slot.lock[1], mirror and -T.slot.lock[2] or T.slot.lock[2], T.slot.lock[3])
     end)
     lock:RegisterForClicks("AnyUp")
-    lock:SetScript("OnClick", function() ToggleLock(slot) end)
+    lock:SetScript("OnClick", function() ToggleLock(slot); Ease.Reread(lock) end)
     lock:SetScript("OnEnter", function(self)
         lock.art:SetSize(23, 23)
         Ease.Tip(self)
@@ -2896,9 +3027,10 @@ function Make.Spot(index)
         Ease.Retip(self)
     end)
     b:SetScript("OnDragStart", function(self) -- PIXEL 2
+        self.lifted = self.id -- the row can shift under the mouse meanwhile
         Pixel.Lift(self, self.id, function()
             for slot, worn in pairs(equipped) do
-                if worn:IsMouseOver() then return worn, (Locked(slot) or LockedSlot(self.id)) and "no" or nil end
+                if worn:IsMouseOver() then return worn, (Locked(slot) or LockedSlot(self.lifted)) and "no" or nil end
             end
             local spot = SpotUnderMouse()
             return spot ~= self and spot or nil
@@ -2908,13 +3040,13 @@ function Make.Spot(index)
         Pixel.Drop(equipped[TOP]:IsMouseOver() or equipped[BOTTOM]:IsMouseOver() or SpotUnderMouse() ~= nil) -- PIXEL 2
         -- Dropped on a worn trinket, it takes that slot. On another spare, they trade places.
         for slot, worn in pairs(equipped) do
-            if worn:IsMouseOver() then return Pick(self.id, slot) end
+            if worn:IsMouseOver() then return Pick(self.lifted, slot) end
         end
         local target = SpotUnderMouse()
         if not target or target == self then return end
         local from, to
         for i, id in ipairs(char.order) do
-            if id == self.id then from = i elseif id == target.id then to = i end
+            if id == self.lifted then from = i elseif id == target.id then to = i end
         end
         if from and to then
             char.order[from], char.order[to] = char.order[to], char.order[from]
@@ -3050,6 +3182,7 @@ end
 
 function Make.Set(index)
     local b = SmallButton(main, "TrinketDeckSet" .. index, 98, 21)
+    b:SetFrameLevel(main:GetFrameLevel() + 16)
     b.key = Text(b, 8, "label")
     b.key:SetPoint("LEFT", 5, 0)
     -- The pencil: give this profile your own name.
@@ -3065,7 +3198,7 @@ function Make.Set(index)
         self.art:SetAlpha(1)
         Ease.Tip(self)
         GameTooltip:SetText("Rename")
-        Hint(GameTooltip, index > 5 and "Click: type a new name. Leave it empty to remove this profile" or "Click: type a new name. Leave it empty to get the first one back")
+        Hint(GameTooltip, index > 5 and "Click: type a new name. Leave it empty and press Enter to remove this profile" or "Click: type a new name. Leave it empty and press Enter to get the first one back")
         GameTooltip:Show()
     end)
     pen:SetScript("OnLeave", function(self) self.art:SetAlpha(.45); GameTooltip:Hide() end)
@@ -3113,6 +3246,7 @@ function Make.Set(index)
                 Say("Hold Shift and right-click to save over " .. SET_NAMES[index] .. ".", GOLD)
             else
                 SaveSet(index)
+                Ease.Retip(self)
             end
         end
     end)
@@ -3160,8 +3294,13 @@ function Ease.FitPair(b)
     if b.fitState == state then return end
     b.fitState = state
     -- The name stays centred, with the key on its left and the pencil on its right.
-    local size, room = f.size, b.w - 2 * math.max(15, keyed and key:GetUnboundedStringWidth() + 7 or 0)
+    local left = keyed and key:GetUnboundedStringWidth() + 8 or 0
+    local size, room, shift = f.size, b.w - 2 * math.max(15, left), 0
     f:SetFont(f.file, size, f.flags)
+    -- A long key: the name keeps its size and moves over, between the key and the pencil.
+    if left > 15 and f:GetUnboundedStringWidth() > room then room, shift = b.w - left - 15, (left - 15) / 2 end
+    f:ClearAllPoints()
+    f:SetPoint("CENTER", shift, 0)
     while size > 7 and f:GetUnboundedStringWidth() > room do
         size = size - 1
         f:SetFont(f.file, size, f.flags)
@@ -3170,10 +3309,13 @@ end
 function Ease.EndRename(keep)
     local box = Ease.box
     if not box or not box:IsShown() then return end
-    local i = box.index
+    local i, fresh = box.index, box.fresh
+    box.fresh = nil
     box:Hide()
     box:ClearFocus()
-    if keep then
+    if keep and not fresh and SET_NAMES[i] and box:GetText() == SET_NAMES[i] then
+        Say("The name stays " .. SET_NAMES[i] .. ".")
+    elseif keep then
         local name = (box:GetText() or ""):gsub("|", ""):gsub("^%s+", ""):gsub("%s+$", "")
         -- Very wide letters: only as many as fit on a button and in the settings.
         local f = setButtons[i].label
@@ -3189,6 +3331,10 @@ function Ease.EndRename(keep)
         SET_NAMES[i] = char.names[i] or Ease.PAIR_NAMES[i]
         if not SET_NAMES[i] then -- only an added one can go away
             char.sets[i] = nil
+            for key, name in pairs(char.keys) do -- the demo shares your real keys
+                if not sim and name == setButtons[i]:GetName() then char.keys[key] = nil end
+            end
+            ApplyKeys()
             if char.stealthSet == i then char.stealthSet = nil end
             if char.afterSet == i then char.afterSet = nil end
         end
@@ -3196,10 +3342,19 @@ function Ease.EndRename(keep)
         Click(true)
         RefreshOptions()
     end
+    if fresh and not keep then char.names[i], SET_NAMES[i], char.sets[i] = nil, nil, nil end
     setButtons[i].label:Show()
     setButtons[i].key:Show()
     setButtons[i].pen:Show()
     Refresh()
+end
+-- Closed by a click elsewhere or a fight, not by Enter: a box you had only just
+-- emptied keeps the old name, or a surprise attack would delete the profile.
+function Ease.LeaveRename()
+    local box = Ease.box
+    if not box or not box:IsShown() then return end
+    if not (box:GetText() or ""):find("[^%s|]") then box:SetText(SET_NAMES[box.index] or "") end
+    Ease.EndRename(true)
 end
 function Ease.AddProfile()
     if InCombatLockdown() then return Say("Profiles can't be added in combat.", GOLD) end
@@ -3208,11 +3363,12 @@ function Ease.AddProfile()
     char.sets[6] = (Worn(TOP) or Worn(BOTTOM)) and { [TOP] = Worn(TOP), [BOTTOM] = Worn(BOTTOM) } or nil
     Refresh()
     Ease.Rename(6)
+    Ease.box.fresh = true
 end
 -- shown: only typing along in the demo, so your keyboard stays yours
 function Ease.Rename(index, shown)
     if InCombatLockdown() then return Say("Profiles can't be renamed in combat.", GOLD) end
-    Ease.EndRename(true)
+    Ease.LeaveRename()
     local box = Ease.box
     if not box then
         box = CreateFrame("EditBox", nil, main)
@@ -3228,11 +3384,16 @@ function Ease.Rename(index, shown)
         box.under:SetPoint("BOTTOMRIGHT")
         box:SetScript("OnEnterPressed", function() Ease.EndRename(true) end)
         box:SetScript("OnEscapePressed", function() Ease.EndRename(false) end)
-        box:SetScript("OnEditFocusLost", function() Ease.EndRename(true) end)
+        box:SetScript("OnEditFocusLost", Ease.LeaveRename)
         box:SetScript("OnHide", function() Ease.EndRename(false) end)
+        -- The game leaves the keyboard with the box, so you couldn't even walk away.
+        box:RegisterEvent("GLOBAL_MOUSE_DOWN")
+        box:SetScript("OnEvent", function()
+            if box:IsShown() and not box.pretend and not box:IsMouseOver() then Ease.LeaveRename() end
+        end)
     end
     local b = setButtons[index]
-    box.index = index
+    box.index, box.pretend = index, shown
     box:SetFont(b.label.file, b.label.size, "")
     box:SetTextColor(IVORY[1], IVORY[2], IVORY[3])
     box:SetJustifyH("CENTER")
@@ -3261,6 +3422,9 @@ local function SetName(index) return index and SET_NAMES[index] or "Off" end
 -- COMPASS 6
 function Ease.StepSet(index, back)
     index = back and (index or #SET_NAMES + 1) - 1 or not back and (index or 0) + 1
+    if SET_NAMES[index] and not char.sets[index] then
+        Say(SET_NAMES[index] .. " has nothing saved. Right-click it to save two.", GOLD)
+    end
     return SET_NAMES[index] and index or nil
 end
 -- Keeps a row of the settings where it was on the screen. x and y are in screen units.
@@ -3370,7 +3534,8 @@ function Make.Options()
             gathering = false
             if chosen then
                 C_Timer.After(2, function()
-                    if char.bag == chosen then gathering, gatherSteps = true, 0; StartWorker() end
+                    if sim then sim.gather = sim.char.bag == chosen -- the demo is on: afterwards
+                    elseif char.bag == chosen then gathering, gatherSteps = true, 0; StartWorker() end
                 end)
             end
         end)
@@ -3382,10 +3547,11 @@ function Make.Options()
             local was = db.scale
             if back then db.scale = was <= .85 and 1.5 or was - .1 else db.scale = was >= 1.45 and .8 or was + .1 end
             ApplyLayout()
+            if layoutPending then return Say("The new size goes on when combat ends.", GOLD) end
             Ease.Pin(row, x * was, y * was)
         end)
     Row("Background", function() return T == STYLES.float and "None" or math.floor(db.ground * 100 + .5) .. "%" end,
-        "How solid the panel's background is, from 100% down to 0%. Settings and the ranked list stop at 60%, so you can still read them. The No panel style has no background to fade.",
+        "How solid the panel's background is, from 100% down to 0%. Settings and the ranked list stop at 60%, so you can still read them. The No panel theme has no background to fade.",
         function(back)
             if T == STYLES.float then return Say("No panel has no background to fade.") end
             local at = math.floor(db.ground * 10 + .5) + (back and 1 or -1)
@@ -3396,7 +3562,7 @@ function Make.Options()
         "Stops the panel being dragged by accident. To move it, turn this off and drag the title.",
         function() db.locked = not db.locked end, function() return db.locked end)
     Row("Sounds", function() return db.sound and "On" or "Off" end,
-        "Small click sounds when you line up or cancel a swap.",
+        "Small click sounds when you press a button here, or line up or cancel a swap.",
         function() db.sound = not db.sound end, function() return db.sound end)
     Row("Animations", function() return db.motion and "On" or "Off" end,
         "Swaps, splashes, slashes and everything else that moves. Turn this off for a still panel.",
@@ -3411,7 +3577,7 @@ function Make.Options()
         b.getLabel = label
         b.title = label()
         b.action = true
-        b:SetScript("OnClick", function() onClick(); Click(true); RefreshOptions(); Refresh() end)
+        b:SetScript("OnClick", function() onClick(); Click(true); RefreshOptions(); Refresh(); Ease.Reread(b) end)
         b:SetScript("OnEnter", function(self)
             Ease.Tip(self)
             GameTooltip:SetText(label())
@@ -3423,9 +3589,12 @@ function Make.Options()
     end
     Action(22, function() return binding and "Done" or "Set keys" end,
         "Click this, point at any trinket or profile, and press the key you want. Keys on spare trinkets put them in the top slot, and stay with that trinket if it moves. Click again or press Esc when you're done.",
-        function() SetBinding(not binding) end)
+        function()
+            if not binding and not InCombatLockdown() then SetPanelShown(true) end -- or there's nothing to point at
+            SetBinding(not binding)
+        end)
     Action(154, function() return sim and "Stop demo" or "Demo" end,
-        "A guided tour, about two and a half minutes: swapping, Ranked, profiles and every setting. It uses sample trinkets, and puts everything back afterwards.",
+        "A guided tour, about two and a half minutes: swapping, Ranked, profiles and every setting. Nothing is really used or swapped, and everything is put back afterwards.",
         function() SetPanelShown(true); StartPractice() end)
     y = y - 28
     CloseButton(options, function()
@@ -3486,6 +3655,10 @@ local function RowHelp(b, title, text)
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
+-- After a click the help says what is true now, or goes if its button did.
+function Ease.Reread(b)
+    if b:IsVisible() then b:GetScript("OnEnter")(b) else GameTooltip:Hide() end
+end
 
 function Make.RankRow(i)
     local row = SmallButton(ranks, nil, 418, 24)
@@ -3514,7 +3687,7 @@ function Make.RankRow(i)
         b.label:SetPoint("CENTER")
         b.label:SetText(text)
         b:RegisterForClicks("AnyUp")
-        b:SetScript("OnClick", function(_, button) onClick(button); RanksChanged() end)
+        b:SetScript("OnClick", function(_, button) onClick(button); RanksChanged(); Ease.Reread(b) end)
         return b
     end
     row.up = Small("Up", 26, -56, function() Pixel.moved = char.rank[i]; MoveRank(i, i - 1) end) -- PIXEL 4
@@ -3530,7 +3703,7 @@ function Make.RankRow(i)
         if IsShiftKeyDown() then
             char.keep[id] = nil
         else
-            char.keep[id] = math.min(120, math.max(0, KeepTime(id) + (button == "RightButton" and -5 or 5)))
+            char.keep[id] = math.min(math.max(120, EffectTime(id)), math.max(0, KeepTime(id) + (button == "RightButton" and -5 or 5)))
         end
     end)
     RowHelp(row.lock, function()
@@ -3581,6 +3754,7 @@ function Make.RankAdd(i)
         if not self.id then return end
         if button == "RightButton" then return Describe(self, self.id) end
         AddRank(self.id)
+        self.described = false
         GameTooltip:Hide()
         RanksChanged()
     end)
@@ -3627,7 +3801,7 @@ function Make.Ranks()
     power.name:SetText("Ranked swap")
     power.switch = Switch(power)
     power.switch:SetPoint("RIGHT", -9, 0)
-    power:SetScript("OnClick", function() SetRanked(not char.ranked); Click(char.ranked); RefreshRanks() end)
+    power:SetScript("OnClick", function() SetRanked(not char.ranked); Click(char.ranked); RefreshRanks(); Ease.Reread(power) end)
     RowHelp(power, function() return "Ranked swap: " .. (char.ranked and "On" or "Off") end,
         "When you use a trinket, the next ready one goes on. The better one comes back when it's ready again. If they're all down, your highest ranked go on. Swaps wait for combat to drop.")
     local where = SettingRow(ranks, 270, 30)
@@ -3702,6 +3876,7 @@ RefreshRanks = function()
             b:Show()
         end
     end
+    if n == 0 then ranks.addTitle:SetText(#order == 0 and "You have no trinkets with you yet." or "All your trinkets are on the list.") end
     for i = n + 1, MAX_SPOTS do ranks.adds[i].id = nil; ranks.adds[i]:Hide() end
     y = y - math.ceil(n / 12) * 32 - 6
     ranks.power:ClearAllPoints()
@@ -3747,6 +3922,10 @@ ApplyLayout = function()
     main:SetScale(db.scale)
     options:SetScale(db.scale)
     ranks:SetScale(db.scale)
+    -- Letters come out wider or narrower at a new size, so everything is measured again.
+    for _, f in ipairs(Words) do f.seen = nil end
+    for _, b in ipairs(setButtons) do b.fitState = nil end
+    for _, b in ipairs(spots) do b.keyState = nil end
     main:ClearAllPoints()
     local p = db.pos
     -- Saved in screen units, so changing the size keeps the corner in place.
@@ -3763,6 +3942,7 @@ SetPanelShown = function(on)
     shownPending = false
     main:SetShown(on)
     if not on then
+        EndPractice() -- hidden, it would keep your real trinkets waiting
         if binding then SetBinding(false) end
         options:Hide()
         ranks:Hide()
@@ -3831,7 +4011,7 @@ ApplyStyle = function(key)
     if InCombatLockdown() then
         stylePending = true
         RefreshOptions()
-        return Say("The new style goes on when combat ends.", GOLD)
+        return Say("The new theme goes on when combat ends.", GOLD)
     end
     stylePending = false
     StopMotion()
@@ -3852,13 +4032,14 @@ ApplyStyle = function(key)
         Resize(b, T.slot.w, T.slot.h)
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", T.slot.x[slot == TOP and 1 or 2], T.slot.y)
-        b.waitingId = false
+        b.waitingId, b.gripped = nil, nil -- draw it afresh, also when nothing waits any more
         b.icon:SetAlpha(1)
     end
     local look = T.bench
     for i, b in ipairs(spots) do
         local row = math.floor((i - 1) / COLS)
         Resize(b, T.spot.w, T.spot.h)
+        if b.waiting then Light(b, T.spot.wait) end
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", look.x + ((i - 1) % COLS) * look.px - row * look.lean, look.y - row * look.py)
     end
@@ -3969,6 +4150,7 @@ local function StartDriver()
         if elapsed < .2 then return end
         elapsed = 0
         WatchWords()
+        if HZ.fight ~= InFight() then Refresh() end -- G21: no event comes when only the combat flag changes
         local now = GetTime()
         if not db.motion then
             for _, b in pairs(equipped) do DrawWipe(b) end
@@ -4006,6 +4188,12 @@ function Make.All()
     fx = CreateFrame("Frame", nil, main)
     fx:SetAllPoints()
     fx:SetFrameStrata("HIGH")
+    fx.spare = {}
+    -- Above the trinkets and their padlocks, below the title, Ranked and the profiles.
+    Pixel.behind = CreateFrame("Frame", nil, main)
+    Pixel.behind:SetAllPoints()
+    Pixel.behind:SetFrameLevel(main:GetFrameLevel() + 14)
+    Pixel.behind.spare = {}
 
     Make.Slabs()
 
@@ -4027,7 +4215,10 @@ function Make.All()
         GameTooltip:Show()
     end)
     grab:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    main.title = Text(grab, 13, "bold")
+    local words = CreateFrame("Frame", nil, grab)
+    words:SetFrameLevel(main:GetFrameLevel() + 16)
+    words:EnableMouse(false)
+    main.title = Text(words, 13, "bold")
 
     local gear = CreateFrame("Button", nil, main)
     main.gear = gear
@@ -4039,18 +4230,20 @@ function Make.All()
         gear.turning = db.motion
         Ease.Tip(self)
         GameTooltip:SetText("Settings")
-        Hint(GameTooltip, "Style, background, stealth swaps, keys, trinket bag, size, demo")
+        Hint(GameTooltip, "Theme, background, stealth swaps, keys, trinket bag, size, demo")
         GameTooltip:Show()
     end)
     gear:SetScript("OnLeave", function() gear.turning = false; GameTooltip:Hide() end)
 
     rankButton = CreateFrame("Button", "TrinketDeckRanked", main)
+    rankButton:SetFrameLevel(main:GetFrameLevel() + 16)
     rankButton:RegisterForClicks("AnyUp")
     rankButton.label = Text(rankButton, 14, "bold")
     rankButton.state = Text(rankButton, 11, "bold")
     -- Under it: which trinket is next, and the way to the list.
     local order = CreateFrame("Button", "TrinketDeckOrder", main)
     main.order = order
+    order:SetFrameLevel(main:GetFrameLevel() + 16)
     order:SetSize(90, 26)
     order:RegisterForClicks("AnyUp")
     order.label = Text(order, 10)
@@ -4063,7 +4256,9 @@ function Make.All()
     order.rim = Art(order.pic, "OVERLAY")
     order.rim:SetPoint("CENTER")
     order.rim:SetSize(20 * (1 + BLEED * 2), 20 * (1 + BLEED * 2))
-    order:SetScript("OnClick", function() Ease.OpenRanks() end)
+    order:SetScript("OnClick", function(self, button)
+        if not BindingClick(self, button) then Ease.OpenRanks() end
+    end)
     Help(order, function(_, tip)
         tip:SetText("Set the order")
         if order.id then tip:AddLine("Next: " .. ItemName(order.id), 1, 1, 1) end
@@ -4168,6 +4363,7 @@ local wasFight
 Refresh = function()
     if not main or not status or not ranks then return end
     local fight = InFight()
+    HZ.fight = fight -- G21
     main.title:SetText(fight and "In combat" or sim and "Demo" or "Trinkets")
     main.title:SetTextColor(unpack(fight and T.colors.fight or T.calm))
     if wasFight ~= fight then
@@ -4256,12 +4452,12 @@ Refresh = function()
 
     rankButton.label:SetText("Ranked")
     rankButton.state:SetText(char.ranked and "On" or "Off")
-    rankButton.state:SetTextColor(unpack(char.ranked and (rogue and GREEN or strike and RED or T.fine and T.slot.wait or TEAL) or GREY))
+    rankButton.state:SetTextColor(unpack(char.ranked and (rogue and GREEN or T.fine and T.slot.wait or TEAL) or GREY))
     -- The best one that's ready and not on yet.
     local upNext
     if char.ranked then
         for _, id in ipairs(char.rank) do
-            if not upNext and Owned(id) and Worn(TOP) ~= id and Worn(BOTTOM) ~= id and select(2, CooldownOf(id)) <= EQUIP_LOCK then upNext = id end
+            if not upNext and Owned(id) and Worn(TOP) ~= id and Worn(BOTTOM) ~= id and select(2, CooldownOf(id)) <= EQUIP_LOCK and not HZ.Resting(id) then upNext = id end
         end
     end
     if main.order.id ~= (upNext or nil) then
@@ -4279,7 +4475,10 @@ Refresh = function()
     rankButton.label:SetTextColor(unpack(char.ranked and IVORY or GREY))
     rankButton:SetAlpha(char.ranked and 1 or .75)
     main.drop:SetVertexColor(unpack(char.ranked and GREEN or { .36, .38, .29 }))
-    if not char.ranked or not db.motion then main.drop:SetAlpha(1) end
+    if not char.ranked or not db.motion then -- hang it up again: it may be halfway through a fall
+        main.drop:SetAlpha(1)
+        main.drop:SetPoint("RIGHT", rankButton.label, "LEFT", -2, 1)
+    end
     RefreshRanks()
 
     for i, b in ipairs(setButtons) do
@@ -4311,7 +4510,10 @@ Refresh = function()
     end
 
     if status.untilTime == 0 then
-        if HasQueue() and (fight or HZ.Casting()) then -- HORIZON 3: or casting
+        if HasQueue() and not fight and not sim and HZ.Dead() then
+            status:SetText("Lined up. Goes on when you're alive again.")
+            status:SetTextColor(unpack(GOLD))
+        elseif HasQueue() and (fight or HZ.Casting()) then -- HORIZON 3: or casting
             status:SetText(fight and WaitingText() or "Lined up. Goes on when your cast ends.")
             status:SetTextColor(unpack(GOLD))
         else
@@ -4322,6 +4524,7 @@ Refresh = function()
     end
     RefreshCooldowns()
     for _, change in ipairs(changes or {}) do PlaySwap(change[1], change[2], change[3]) end
+    Ease.KeepTip()
 end
 end
 
@@ -4365,6 +4568,7 @@ function on.PLAYER_LOGIN()
     -- Runs even while the panel is hidden, so ranked swaps keep working.
     C_Timer.NewTicker(.5, function()
         RankStep()
+        if HasQueue() and not worker and not InFight() then StartWorker() end -- G21: whatever event was missed
         RefreshRanks()
     end)
     for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UPDATE_STEALTH",
@@ -4379,7 +4583,7 @@ function on.PLAYER_REGEN_DISABLED()
     StopMoving()
     EndPractice("A real fight started, so the demo stopped.")
     if binding then SetBinding(false) end
-    Ease.EndRename(true) -- COMPASS 5: so typing never gets in the way of a fight
+    Ease.LeaveRename() -- COMPASS 5: so typing never gets in the way of a fight
     Refresh()
 end
 
