@@ -1362,8 +1362,32 @@ local function Help(b, build)
     end)
     b:HookScript("OnLeave", function(self)
         if hovered == self then hovered = nil end
+        self.described = false
         GameTooltip:Hide()
     end)
+end
+
+-- Item descriptions only ever open on a right-click. A second one, or moving
+-- the mouse away, puts them away again.
+local function Describe(owner, id)
+    if not id then return end
+    if owner.described then
+        owner.described = false
+        return GameTooltip:Hide()
+    end
+    owner.described = true
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    local home = bags[id]
+    if owner.slot then
+        GameTooltip:SetInventoryItem("player", owner.slot)
+    elseif home then
+        GameTooltip:SetBagItem(home.bag, home.slot)
+    elseif Worn(TOP) == id or Worn(BOTTOM) == id then
+        GameTooltip:SetInventoryItem("player", Worn(TOP) == id and TOP or BOTTOM)
+    else
+        GameTooltip:SetItemByID(id)
+    end
+    GameTooltip:Show()
 end
 
 local function Hint(tip, text) tip:AddLine(text, .58, .93, .68, true) end
@@ -1394,7 +1418,7 @@ ApplyKeys = function()
     keysPending = false
     ClearOverrideBindings(main)
     for key, name in pairs(char.keys) do
-        if _G[name] then SetOverrideBindingClick(main, false, key, name, "LeftButton") end
+        if _G[name] then SetOverrideBindingClick(main, false, key, name, name:find("^TrinketDeckSpot") and "TopSlot" or "LeftButton") end
     end
 end
 
@@ -1441,7 +1465,7 @@ local function BuildEquipped(slot)
     b:SetAttribute("macrotext1", "/use " .. slot)
 
     -- A small picture of the trinket that goes on next.
-    b.next = CreateFrame("Frame", nil, b.over)
+    b.next = CreateFrame("Button", nil, b.over)
     b.next.art = CreateFrame("Frame", nil, b.next)
     b.next.art:SetPoint("CENTER")
     b.next.shade = Art(b.next.art, "BACKGROUND")
@@ -1469,38 +1493,59 @@ local function BuildEquipped(slot)
     end)
     b:HookScript("PostClick", function(self, button, down)
         if down or BindingClick(self, button) then return end
-        if button ~= "RightButton" then return end
-        if queue[slot] and not auto[slot] then
-            ClearSlot(slot)
-            hold[slot] = nil
-            Say("Swap cancelled.")
-            Click(false)
-        elseif hold[slot] then
-            hold[slot] = nil
-            Say("Ranked swap is choosing this slot again.", TEAL)
-            Click(true)
-        elseif auto[slot] and not char.ranked then
-            ClearSlot(slot)
-            Say("Swap cancelled.")
-            Click(false)
+        if button == "RightButton" then Describe(self, Worn(slot)) end
+    end)
+    Help(b, function(_, tip)
+        tip:SetText(Worn(slot) and ItemName(Worn(slot)) or "Empty " .. SLOT_NAME[slot] .. " trinket slot")
+        if queue[slot] then tip:AddLine("Next: " .. ItemName(queue[slot]), 1, 1, 1) end
+        if Worn(slot) then Hint(tip, "Click: use it.  Right-click: description") end
+    end)
+
+    -- Clicking the small picture calls that swap off.
+    b.next:RegisterForClicks("AnyUp")
+    b.next:SetScript("OnClick", function(self, button)
+        if button == "RightButton" then return Describe(self, queue[slot]) end
+        if auto[slot] and char.ranked then
+            return Say("Ranked swap picked this one. Turn Ranked off to stop it.", GOLD)
         end
+        ClearSlot(slot)
+        hold[slot] = nil
+        Say("Swap cancelled.")
+        Click(false)
+        GameTooltip:Hide()
         RankStep()
         Refresh()
     end)
-    Help(b, function(_, tip)
-        if not tip:SetInventoryItem("player", slot) then
-            tip:SetText("Empty " .. SLOT_NAME[slot] .. " trinket slot")
-        end
-        tip:AddLine(" ")
-        Hint(tip, "Left-click: use this trinket")
-        if queue[slot] then
-            Hint(tip, "Next up: " .. ItemName(queue[slot]))
-            if not auto[slot] or not char.ranked then Hint(tip, "Right-click: cancel that swap") end
-        elseif hold[slot] then
-            Hint(tip, "Held: you picked this by hand, so ranked swap leaves it on until you use it")
-            Hint(tip, "Right-click: let ranked swap choose again")
-        end
+    b.next:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Next: " .. ItemName(queue[slot]))
+        Hint(GameTooltip, auto[slot] and char.ranked and "Picked by ranked swap.  Right-click: description"
+            or "Click: cancel this swap.  Right-click: description")
+        GameTooltip:Show()
     end)
+    b.next:SetScript("OnLeave", function(self) self.described = false; GameTooltip:Hide() end)
+
+    -- And clicking "Held" gives the slot back to the ranking.
+    b.held = CreateFrame("Button", nil, b.over)
+    b.held:SetSize(44, 17)
+    b.held:SetPoint("CENTER", b.tag, "CENTER", 0, 0)
+    b.held:Hide()
+    b.held:SetScript("OnClick", function()
+        hold[slot] = nil
+        Say("Ranked swap is choosing this slot again.", TEAL)
+        Click(true)
+        GameTooltip:Hide()
+        RankStep()
+        Refresh()
+    end)
+    b.held:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Held")
+        Hint(GameTooltip, "You picked this by hand, so it stays until you use it. Click: let ranked swap choose again")
+        GameTooltip:Show()
+    end)
+    b.held:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
     -- The padlock is an ordinary button on top, so it works in combat too.
     local lock = CreateFrame("Button", nil, b)
     b.lock = lock
@@ -1540,12 +1585,16 @@ local function BuildSpot(index)
     b:RegisterForDrag("LeftButton")
     b:SetScript("OnClick", function(self, button)
         if BindingClick(self, button) then return end
-        if button == "LeftButton" then Pick(self.id, TOP)
-        elseif button == "RightButton" then Pick(self.id, BOTTOM) end
+        if button == "RightButton" then return Describe(self, self.id) end
+        Pick(self.id, button == "LeftButton" and IsShiftKeyDown() and BOTTOM or TOP)
     end)
     b:SetScript("OnDragStart", function(self) self:SetAlpha(.4) end)
     b:SetScript("OnDragStop", function(self)
         self:SetAlpha(1)
+        -- Dropped on a worn trinket, it takes that slot. On another spare, they trade places.
+        for slot, worn in pairs(equipped) do
+            if worn:IsMouseOver() then return Pick(self.id, slot) end
+        end
         local target = SpotUnderMouse()
         if not target or target == self then return end
         local from, to
@@ -1559,17 +1608,9 @@ local function BuildSpot(index)
         end
     end)
     Help(b, function(self, tip)
-        local home = bags[self.id]
-        if home then
-            tip:SetBagItem(home.bag, home.slot)
-        else
-            tip:SetInventoryItem("player", Worn(TOP) == self.id and TOP or BOTTOM)
-        end
-        tip:AddLine(" ")
-        Hint(tip, "Left-click: goes in the TOP slot, replacing " .. ItemName(Worn(TOP)))
-        Hint(tip, "Right-click: goes in the BOTTOM slot, replacing " .. ItemName(Worn(BOTTOM)))
-        Hint(tip, "Drag onto another trinket to trade places")
-        if InFight() then tip:AddLine("You're in combat, so it waits until combat drops.", 1, .78, .25, true) end
+        tip:SetText(ItemName(self.id))
+        Hint(tip, "Click: top slot.  Shift-click: bottom slot")
+        Hint(tip, "Right-click: description")
     end)
     b:Hide()
     spots[index] = b
@@ -1995,7 +2036,11 @@ local function BuildRankRow(i)
     RowHelp(row.down, "Move down", "Higher trinkets are worn first.")
     RowHelp(row.remove, "Take off the list", "Ranked swap will ignore this trinket.")
     RowHelp(row, function() return "Rank " .. i .. ": " .. ItemName(char.rank[i]) end,
-        "Drag it onto another row to move it, or use Up and Dn.")
+        "Drag it onto another row to move it, or use Up and Dn. Right-click: description")
+    row:HookScript("OnLeave", function(self) self.described = false end)
+    row:SetScript("OnClick", function(self, button)
+        if button == "RightButton" then Describe(self, char.rank[i]) end
+    end)
     row:RegisterForDrag("LeftButton")
     row:SetScript("OnDragStart", function(self) self:SetAlpha(.4) end)
     row:SetScript("OnDragStop", function(self)
@@ -2015,24 +2060,20 @@ local function BuildRankAdd(i)
     DressIcon(b, "spot")
     Skin(function() Resize(b, T == STYLES.strike and 34 or 28, 28) end)
     b:RegisterForClicks("AnyUp")
-    b:SetScript("OnClick", function(self)
+    b:SetScript("OnClick", function(self, button)
         if not self.id then return end
+        if button == "RightButton" then return Describe(self, self.id) end
         AddRank(self.id)
+        GameTooltip:Hide()
         RanksChanged()
     end)
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        local home = bags[self.id]
-        if home then
-            GameTooltip:SetBagItem(home.bag, home.slot)
-        else
-            GameTooltip:SetInventoryItem("player", Worn(TOP) == self.id and TOP or BOTTOM)
-        end
-        GameTooltip:AddLine(" ")
-        Hint(GameTooltip, "Click: add to the bottom of the ranked list")
+        GameTooltip:SetText(ItemName(self.id))
+        Hint(GameTooltip, "Click: add to the list.  Right-click: description")
         GameTooltip:Show()
     end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnLeave", function(self) self.described = false; GameTooltip:Hide() end)
     ranks.adds[i] = b
 end
 
@@ -2579,6 +2620,7 @@ Refresh = function()
         local held = char.ranked and hold[slot] and Managed(slot) and hold[slot].id == id
         local waiting = queue[slot]
         b.tag:SetText(not T.slot.tag and (held and "Held" or "") or locked and "Locked" or held and "Held" or slot == TOP and "Top" or "Bottom")
+        b.held:SetShown(held and not locked or false)
         if not T.slot.tag then -- "Held" stands above the key, if there is one
             b.tag:ClearAllPoints()
             b.tag:SetPoint("BOTTOM", 0, KeyLabel(b:GetName()) ~= "" and 20 or 4)
@@ -2679,7 +2721,7 @@ Refresh = function()
             status:SetTextColor(unpack(GOLD))
         else
             local extra = next(bags) ~= nil
-            status:SetText(extra and "Left-click: top.  Right-click: bottom." or "No spare trinkets in your bags.")
+            status:SetText(extra and "Click: top slot.  Shift-click: bottom." or "No spare trinkets in your bags.")
             status:SetTextColor(unpack(GREY))
         end
     end
