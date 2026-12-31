@@ -23,14 +23,17 @@ local MAX_RANKS = 10
 local EQUIP_LOCK = 31
 local tries, worker = 0, nil
 local gathering, gatherSteps = false, 0
-local practiceUntil
+-- While you practise, sim stands in for your bags, worn slots and cooldowns, and
+-- char is a throwaway copy. Nothing in here ever reaches the real ones.
+local sim
 local wasStealthed = false
 local bags, order = {}, {}  -- bags[id] = {bag, slot, link, icon, bound}
 local main, case, bench, options, ranks, rankButton, status, minimapButton, keyCatcher
 local equipped, spots, setButtons = {}, {}, {}
 local hovered, binding = nil, false
 local layoutPending, keysPending, shownPending = false, false, false
-local ApplyStyle, stylePending
+local Make = {}             -- everything that builds the windows
+local ApplyStyle, stylePending, EndPractice, SetPanelShown, SetBinding, StartPractice
 local Refresh, Process, ApplyLayout, ApplyKeys, RefreshOptions, StartWorker, RankStep, RefreshRanks
 
 ---------------------------------------------------------------- helpers
@@ -50,14 +53,17 @@ local function Click(on)
 end
 
 local function InFight()
-    return InCombatLockdown() or UnitAffectingCombat("player") or practiceUntil ~= nil
+    return InCombatLockdown() or UnitAffectingCombat("player") or sim ~= nil and sim.fight
 end
 
-local function Worn(slot) return GetInventoryItemID("player", slot) end
+local function Worn(slot)
+    if sim then return sim.worn[slot] end
+    return GetInventoryItemID("player", slot)
+end
 local function Other(slot) return slot == TOP and BOTTOM or TOP end
 
 local function ItemName(id)
-    return id and (C_Item.GetItemNameByID(id) or ("item " .. id)) or "nothing"
+    return id and (C_Item.GetItemNameByID(id) or sim and sim.names[id] or ("item " .. id)) or "nothing"
 end
 
 local function ItemIcon(id)
@@ -88,7 +94,10 @@ local function Scan()
         local id = Worn(slot)
         if id then Learn(id) end
     end
-    for bag = 0, 4 do
+    if sim then
+        for i, id in ipairs(sim.bag) do Learn(id); bags[id] = { sim = i } end
+    end
+    for bag = 0, sim and -1 or 4 do
         for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info and IsTrinket(info.itemID) then
@@ -106,7 +115,7 @@ end
 
 -- Spare trinkets can all live in one bag. Moves one item per step.
 local function GatherStep()
-    if not char.bag then return false end
+    if sim or not char.bag then return false end
     if GetCursorInfo() then return true end
     gatherSteps = gatherSteps + 1
     if gatherSteps > 40 then return false end
@@ -157,6 +166,8 @@ Process = function()
             ClearSlot(slot)
         end
     end
+
+    if sim then return sim.PutOn() end
 
     -- Trading places between the two worn slots comes first and goes alone.
     for _, slot in ipairs({ TOP, BOTTOM }) do
@@ -223,7 +234,10 @@ end
 -- is hiding timings from add-ons at the moment.
 local function CooldownOf(id)
     local home, start, duration = bags[id], nil, nil
-    if Worn(TOP) == id then
+    if sim then
+        local cool = sim.cool[id]
+        start, duration = cool and cool[1] or 0, cool and cool[2] or 0
+    elseif Worn(TOP) == id then
         start, duration = GetInventoryItemCooldown("player", TOP)
     elseif Worn(BOTTOM) == id then
         start, duration = GetInventoryItemCooldown("player", BOTTOM)
@@ -277,7 +291,7 @@ local function EffectTime(id)
     return best
 end
 
-local function KeepTime(id) return char.keep[id] or EffectTime(id) end
+local function KeepTime(id) return char.keep[id] or sim and 4 or EffectTime(id) end
 
 local function RankOf(id)
     for i, ranked in ipairs(char.rank) do
@@ -429,7 +443,7 @@ end
 ---------------------------------------------------------------- picking by hand
 
 local function WaitingText()
-    return practiceUntil and "Lined up. Goes on when practice ends." or "Lined up. Goes on when combat drops."
+    return "Lined up. Goes on when combat drops."
 end
 
 local function Pick(id, slot)
@@ -515,19 +529,6 @@ local function LeftCombat()
     Go()
 end
 
-local function StartPractice()
-    if InFight() then return Say("Already in a fight.") end
-    practiceUntil = GetTime() + 8
-    Say("Practice fight: pick a trinket now.", GOLD)
-    C_Timer.After(8, function()
-        practiceUntil = nil
-        Say("Practice over.")
-        if not InFight() then LeftCombat() end
-        Refresh()
-    end)
-    Refresh()
-end
-
 -- Ties a trinket to a slot, or frees it when slot is nil.
 local function SetLock(id, slot)
     local old = LockedSlot(id)
@@ -584,12 +585,12 @@ local STYLES = {
         text = "D_Text.ttf", bold = "D_Bold.ttf", grow = 2,
         colors = { gold = { .74, .97, .27 }, teal = { .92, .95, .84 }, grey = { .81, .84, .7 }, ivory = { .92, .94, .85 }, fight = { .74, .97, .27 } },
         calm = { .92, .94, .85 },
-        slot = { w = 78, h = 78, x = { 18, 100 }, y = -40, mask = "d_mask", base = "d_base", rim = "d_rim", lit = "d_lit",
-            wait = { .72, .96, .24 }, locked = { .93, .95, .86 }, lock = { "TOPLEFT", -1, 1 }, next = { 37, 37, 5, -4 }, wipe = "d_wipe" },
+        slot = { w = 70, h = 70, x = { 25, 105 }, y = -43, mask = "d_mask", base = "d_base", rim = "d_rim", lit = "d_lit",
+            wait = { .72, .96, .24 }, locked = { .93, .95, .86 }, lock = { "TOPLEFT", -1, 1 }, next = { 34, 34, 4, -4 }, wipe = "d_wipe" },
         spot = { w = 36, h = 36, mask = "dp_mask", base = "dp_base", rim = "dp_rim", lit = "dp_lit", wait = { .72, .96, .24 }, hover = 1.08, wipe = "d_wipe" },
-        main = { 284, 124 }, bench = { x = 21, y = -3, px = 41, py = 41, lean = 0, tail = 54, foot = "CENTER", footY = 2 },
-        title = { "LEFT", 22, -18 }, rank = { 170, -16, 70, 20 }, gear = { 246, -17, 18 },
-        sets = { { 186, -45 }, { 186, -70 }, { 186, -95 }, w = 80, h = 22, align = "LEFT", file = "d_arrow" },
+        main = { 284, 126 }, bench = { x = 21, y = -3, px = 41, py = 41, lean = 0, tail = 54, foot = "CENTER", footY = 2 },
+        title = { "LEFT", 24, -20 }, rank = { 168, -18, 70, 20 }, gear = { 244, -19, 18 },
+        sets = { { 185, -45 }, { 185, -70 }, { 185, -95 }, w = 78, h = 22, align = "LEFT", file = "d_arrow" },
         button = { file = "d_btn", margin = 9 },
         row = { file = "d_slot", margin = 8, color = { .215, .205, .165 } },
         switch = { track = "d_slot", margin = 7, knob = "d_knob", w = 38, h = 15, kw = 24, kh = 24, on = { .5, .74, .12 }, off = { .24, .23, .18 }, knobOn = { .82, 1, .42 }, knobOff = { .66, .65, .56 } },
@@ -1367,6 +1368,8 @@ local function Help(b, build)
     end)
 end
 
+local function Hint(tip, text) tip:AddLine(text, .58, .93, .68, true) end
+
 -- Item descriptions only ever open on a right-click. A second one, or moving
 -- the mouse away, puts them away again.
 local function Describe(owner, id)
@@ -1378,7 +1381,10 @@ local function Describe(owner, id)
     owner.described = true
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     local home = bags[id]
-    if owner.slot then
+    if sim then
+        GameTooltip:SetItemByID(id)
+        if sim.sample and sim.sample[id] then Hint(GameTooltip, "A sample for the practice fight. You don't own it.") end
+    elseif owner.slot then
         GameTooltip:SetInventoryItem("player", owner.slot)
     elseif home then
         GameTooltip:SetBagItem(home.bag, home.slot)
@@ -1390,7 +1396,150 @@ local function Describe(owner, id)
     GameTooltip:Show()
 end
 
-local function Hint(tip, text) tip:AddLine(text, .58, .93, .68, true) end
+---------------------------------------------------------------- practice fight
+
+do -- keeps these names out of the file's 200
+-- Real trinkets, so the pictures are real. The names are only for the first
+-- moments, before the game has loaded them.
+local SAMPLES = {
+    { 2820, "Nifty Stopwatch" }, { 11819, "Second Wind" }, { 1404, "Tidal Charm" },
+    { 13213, "Smolderweb's Eye" }, { 11811, "Smoking Heart of the Mountain" },
+    { 4381, "Minor Recombobulator" }, { 11122, "Carrot on a Stick" },
+    { 744, "Thunderbrew's Boot Flask" }, { 10418, "Glimmering Mithril Insignia" },
+}
+local PRACTICE_SIZE, PRACTICE_COOL = 8, 45
+
+local function Find(list, id)
+    for i, other in ipairs(list) do if other == id then return i end end
+end
+
+-- Using a worn trinket only starts a pretend cooldown.
+local function SimUse(slot)
+    local id = Worn(slot)
+    if not id then return end
+    if select(2, CooldownOf(id)) > 0 then return Say(ItemName(id) .. " isn't ready yet.", GOLD) end
+    sim.cool[id] = { GetTime(), PRACTICE_COOL }
+    Say("You used " .. ItemName(id) .. ".", TEAL)
+    Refresh()
+end
+
+-- Swaps in the pretend bags: straight away, and never through the game.
+local function SimPutOn()
+    local done = {}
+    for _, slot in ipairs({ TOP, BOTTOM }) do
+        local id = queue[slot]
+        if id then
+            local home = Worn(Other(slot)) ~= id and Find(sim.bag, id)
+            local old = sim.worn[slot]
+            sim.worn[slot] = id
+            if not home then sim.worn[Other(slot)] = old
+            elseif old then sim.bag[home] = old
+            else table.remove(sim.bag, home) end
+            table.insert(done, slot)
+        end
+    end
+    Scan()
+    for _, slot in ipairs(done) do
+        if queue[slot] and Worn(slot) == queue[slot] then FinishSlot(slot) end
+    end
+end
+
+-- Forget what was lined up and timed, so neither world leaks into the other.
+local function ClearTimings()
+    ClearQueue()
+    wipe(hold); wipe(cooldowns); wipe(coolEnds)
+    tries, rankRetryAt = 0, 0
+    if not InCombatLockdown() then
+        for _, b in pairs(equipped) do b:SetAttribute("type1", not sim and "macro" or nil) end
+    end
+    for _, b in pairs(equipped) do b.shownId = nil end -- changing worlds isn't a swap
+    Scan()
+    RefreshOptions()
+end
+
+EndPractice = function(why)
+    if not sim then return end
+    char, sim = sim.char, nil
+    ClearTimings()
+    Say(why or "Practice over. Your own trinkets are back.", TEAL)
+    Refresh()
+    Go()
+end
+
+StartPractice = function()
+    if sim then return EndPractice() end
+    if InFight() then return Say("Already in a fight.") end
+    if binding then SetBinding(false) end
+    if HasQueue() then return Say("A swap is still going on. Try again in a moment.", GOLD) end
+    local mine = { fight = true, worn = {}, bag = {}, cool = {}, names = {}, char = char, PutOn = SimPutOn, Use = SimUse }
+    -- Your own trinkets first, then samples until there's enough to play with.
+    Scan()
+    local all = {}
+    for _, slot in ipairs({ TOP, BOTTOM }) do
+        if Worn(slot) then table.insert(all, Worn(slot)) end
+    end
+    for _, id in ipairs(order) do
+        if not Find(all, id) then table.insert(all, id) end
+    end
+    for _, sample in ipairs(SAMPLES) do
+        mine.names[sample[1]] = sample[2]
+        if #all < PRACTICE_SIZE and not Find(all, sample[1]) then
+            table.insert(all, sample[1])
+            mine.sample = mine.sample or {}
+            mine.sample[sample[1]] = true
+        end
+    end
+    for i, id in ipairs(all) do
+        if i <= 2 then mine.worn[TOP + i - 1] = id else table.insert(mine.bag, id) end
+    end
+    local sets = {}
+    for i, first in ipairs({ 3, 1, 5 }) do
+        sets[i] = char.sets[i] or { [TOP] = all[first], [BOTTOM] = all[first + 1] }
+    end
+    char = { order = CopyTable(all), rank = { unpack(all, 1, 6) }, sets = CopyTable(sets), keys = char.keys,
+        lock = {}, keep = {}, rankSlots = "both", ranked = false }
+    sim = mine
+    gathering = false
+    ClearTimings()
+
+    local function At(seconds, step)
+        C_Timer.After(seconds, function() if sim == mine then step() end end)
+    end
+    local function Phase(fight, seconds)
+        mine.fight, mine.ends = fight, GetTime() + seconds
+    end
+    -- First fight: line one up by hand.
+    Phase(true, 10)
+    Say("You're in a fight. Click a trinket to line it up.", GOLD)
+    At(4, function()
+        if HasQueue() then return end
+        Pick(sim.bag[1], TOP)
+        Say("Like this. It goes on when combat drops.", GOLD)
+    end)
+    At(10, function() Phase(false, 7); LeftCombat() end)
+    -- Second fight: let the ranking do it.
+    At(14, function() SetRanked(true) end)
+    At(17, function()
+        Phase(true, 10)
+        Say("Second fight, with Ranked on.", GOLD)
+        Refresh()
+    end)
+    At(19.5, function()
+        for _, id in ipairs(char.rank) do
+            local slot = Worn(TOP) == id and TOP or Worn(BOTTOM) == id and BOTTOM
+            if slot and select(2, CooldownOf(id)) == 0 then
+                SimUse(slot)
+                return Say("Your best trinket was used. The next one lines up.", GOLD)
+            end
+        end
+    end)
+    At(27, function() Phase(false, 13); LeftCombat() end)
+    At(31, function() Say("The best one comes back as soon as it's ready.", GOLD) end)
+    At(40, function() EndPractice() end)
+    Refresh()
+end
+
+end
 
 ---------------------------------------------------------------- keys
 
@@ -1429,7 +1578,8 @@ local function WithModifiers(key)
     return key
 end
 
-local function SetBinding(on)
+SetBinding = function(on)
+    if on then EndPractice() end
     if on and InCombatLockdown() then return Say("Keys can't be changed in combat.", GOLD) end
     binding = on
     -- While choosing keys, the old ones are off so they can be pressed again.
@@ -1455,7 +1605,7 @@ end
 
 ---------------------------------------------------------------- building
 
-local function BuildEquipped(slot)
+function Make.Equipped(slot)
     local b = CreateFrame("Button", slot == TOP and "TrinketDeckTop" or "TrinketDeckBottom", main,
         "SecureActionButtonTemplate")
     b.slot = slot
@@ -1493,7 +1643,8 @@ local function BuildEquipped(slot)
     end)
     b:HookScript("PostClick", function(self, button, down)
         if down or BindingClick(self, button) then return end
-        if button == "RightButton" then Describe(self, Worn(slot)) end
+        if button == "RightButton" then Describe(self, Worn(slot))
+        elseif sim then sim.Use(slot) end
     end)
     Help(b, function(_, tip)
         tip:SetText(Worn(slot) and ItemName(Worn(slot)) or "Empty " .. SLOT_NAME[slot] .. " trinket slot")
@@ -1578,7 +1729,7 @@ local function SpotUnderMouse()
     end
 end
 
-local function BuildSpot(index)
+function Make.Spot(index)
     local b = CreateFrame("Button", "TrinketDeckSpot" .. index, bench)
     DressIcon(b, "spot")
     b:RegisterForClicks("AnyUp")
@@ -1731,7 +1882,7 @@ local function CloseButton(window, onClose)
     b:SetScript("OnClick", function() Click(false); onClose() end)
 end
 
-local function BuildSet(index)
+function Make.Set(index)
     local b = SmallButton(main, "TrinketDeckSet" .. index, 98, 21)
     b.key = Text(b, 8, "label")
     b.key:SetPoint("LEFT", b.label, "RIGHT", 4, 0)
@@ -1796,7 +1947,7 @@ local function NextSet(index)
     return SET_NAMES[index] and index or nil
 end
 
-local function BuildOptions()
+function Make.Options()
     options = CreateFrame("Frame", "TrinketDeckOptions", UIParent)
     options:SetSize(272, 250)
     options:SetPoint("TOPLEFT", main, "TOPRIGHT", 6, 0)
@@ -1920,9 +2071,9 @@ local function BuildOptions()
     Action(22, function() return binding and "Done" or "Set keys" end,
         "Click this, point at any trinket or pair, and press the key you want. Keys on spare trinkets put them in the top slot. Click again or press Esc when you're done.",
         function() SetBinding(not binding) end)
-    Action(139, function() return "Practice fight" end,
-        "Acts as if you're in combat for 8 seconds, so you can try lining up swaps somewhere safe.",
-        StartPractice)
+    Action(139, function() return sim and "Stop practice" or "Practice fight" end,
+        "Two pretend fights in 40 seconds, with sample trinkets added to yours. Click trinkets, pairs and Ranked to try them. Nothing real is swapped or used, and your lists come back as they were.",
+        function() SetPanelShown(true); StartPractice() end)
     y = y - 28
     CloseButton(options, function()
         if binding then SetBinding(false) end
@@ -1978,7 +2129,7 @@ local function RowHelp(b, title, text)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
-local function BuildRankRow(i)
+function Make.RankRow(i)
     local row = SmallButton(ranks, nil, 400, 24)
     row:SetPoint("TOPLEFT", 22, -72 - (i - 1) * 26)
     row.index = i
@@ -2055,7 +2206,7 @@ local function BuildRankRow(i)
     ranks.rows[i] = row
 end
 
-local function BuildRankAdd(i)
+function Make.RankAdd(i)
     local b = CreateFrame("Button", nil, ranks)
     DressIcon(b, "spot")
     Skin(function() Resize(b, T == STYLES.strike and 34 or 28, 28) end)
@@ -2077,7 +2228,7 @@ local function BuildRankAdd(i)
     ranks.adds[i] = b
 end
 
-local function BuildRanks()
+function Make.Ranks()
     ranks = CreateFrame("Frame", "TrinketDeckRanks", UIParent)
     ranks:SetSize(444, 200)
     ranks:SetPoint("TOPLEFT", main, "TOPRIGHT", 6, 0)
@@ -2094,7 +2245,7 @@ local function BuildRanks()
     local sub = Text(ranks, 11, "window")
     sub:SetPoint("TOPLEFT", 23, -42)
     sub:SetText("Your best ready trinkets go on. Swaps wait for combat to end.")
-    for i = 1, MAX_RANKS do BuildRankRow(i) end
+    for i = 1, MAX_RANKS do Make.RankRow(i) end
     ranks.keepTitle = Text(ranks, 11, "window")
     ranks.keepTitle:SetPoint("BOTTOM", ranks.rows[1].keep, "TOP", 0, 4)
     ranks.keepTitle:SetText("Keep on")
@@ -2102,7 +2253,7 @@ local function BuildRanks()
     Skin(function()
         for _, words in ipairs({ sub, ranks.keepTitle, ranks.addTitle }) do words:SetTextColor(unpack(GREY)) end
     end)
-    for i = 1, MAX_SPOTS do BuildRankAdd(i) end
+    for i = 1, MAX_SPOTS do Make.RankAdd(i) end
     -- Ranked swap on the left, and which slots it may change on the right.
     local power = SettingRow(ranks, 142, 30)
     ranks.power = power
@@ -2226,7 +2377,7 @@ ApplyLayout = function()
     main:SetPoint("CENTER", UIParent, "CENTER", p.x / db.scale, p.y / db.scale)
 end
 
-local function SetPanelShown(on)
+SetPanelShown = function(on)
     db.shown = on
     if InCombatLockdown() then
         shownPending = true
@@ -2252,7 +2403,7 @@ local function StopMoving()
     ApplyLayout()
 end
 
-local function BuildMinimap()
+function Make.Minimap()
     local b = CreateFrame("Button", "TrinketDeckMinimapButton", Minimap)
     minimapButton = b
     b:SetSize(31, 31)
@@ -2397,7 +2548,7 @@ local function Idle()
     end
 end
 
-local function BuildSlabs()
+function Make.Slabs()
     -- Strike's slanted header, with stripes that run while you fight, and the
     -- slabs its pockets sit on. One slab per row, each stepping left.
     main.bar = Art(case, "BORDER", "e_bar", 2)
@@ -2443,8 +2594,8 @@ local function StartDriver()
         for id, ends in pairs(coolEnds) do
             if now >= ends then Ready(id) end
         end
-        if practiceUntil then
-            main.title:SetText("Practice " .. math.max(0, math.ceil(practiceUntil - now)))
+        if sim then
+            main.title:SetText((sim.fight and "Practice " or "Safe ") .. math.max(0, math.ceil(sim.ends - now)))
         end
         if status.untilTime > 0 and now > status.untilTime then
             status.untilTime = 0
@@ -2453,7 +2604,7 @@ local function StartDriver()
     end)
 end
 
-local function Build()
+function Make.All()
     CreateFont("TrinketDeckCountBig")
     CreateFont("TrinketDeckCount")
     T = STYLES[db.style]
@@ -2476,7 +2627,7 @@ local function Build()
     fx:SetAllPoints()
     fx:SetFrameStrata("HIGH")
 
-    BuildSlabs()
+    Make.Slabs()
 
     local grab = CreateFrame("Frame", nil, main)
     main.grab = grab
@@ -2541,10 +2692,10 @@ local function Build()
         Hint(tip, "Right-click: set the order")
     end)
 
-    BuildEquipped(TOP)
-    BuildEquipped(BOTTOM)
-    for i = 1, #SET_NAMES do BuildSet(i) end
-    for i = 1, MAX_SPOTS do BuildSpot(i) end
+    Make.Equipped(TOP)
+    Make.Equipped(BOTTOM)
+    for i = 1, #SET_NAMES do Make.Set(i) end
+    for i = 1, MAX_SPOTS do Make.Spot(i) end
     status = Text(bench, 11)
     status:SetWordWrap(true)
     status:SetMaxLines(2)
@@ -2562,9 +2713,9 @@ local function Build()
         if hovered and hovered:GetName() then BindKey(hovered, WithModifiers(key)) end
     end)
 
-    BuildOptions()
-    BuildRanks()
-    BuildMinimap()
+    Make.Options()
+    Make.Ranks()
+    Make.Minimap()
     ApplyLayout()
     main:SetShown(db.shown)
     ApplyStyle(db.style)
@@ -2576,12 +2727,20 @@ end
 
 local function RefreshCooldowns()
     for slot, b in pairs(equipped) do
-        SetCooldown(b, GetInventoryItemCooldown("player", slot))
+        if sim then
+            local cool = sim.cool[Worn(slot)]
+            SetCooldown(b, cool and cool[1] or 0, cool and cool[2] or 0)
+        else
+            SetCooldown(b, GetInventoryItemCooldown("player", slot))
+        end
     end
     for _, b in ipairs(spots) do
         if b.id then
             local home = bags[b.id]
-            if home then
+            if sim then
+                local cool = sim.cool[b.id]
+                SetCooldown(b, cool and cool[1] or 0, cool and cool[2] or 0)
+            elseif home then
                 SetCooldown(b, C_Container.GetContainerItemCooldown(home.bag, home.slot))
             else
                 SetCooldown(b, GetInventoryItemCooldown("player", Worn(TOP) == b.id and TOP or BOTTOM))
@@ -2594,7 +2753,7 @@ local wasFight
 Refresh = function()
     if not main or not status or not ranks then return end
     local fight = InFight()
-    if not practiceUntil then main.title:SetText(fight and "In combat" or "Trinkets") end
+    if not sim then main.title:SetText(fight and "In combat" or "Trinkets") end
     main.title:SetTextColor(unpack(fight and T.colors.fight or T.calm))
     if wasFight ~= fight then
         if wasFight ~= nil then MOVES[db.style].fight(fight) end
@@ -2752,7 +2911,7 @@ function on.PLAYER_LOGIN()
     for _, slot in ipairs({ TOP, BOTTOM }) do
         if char.lock[slot] == true then char.lock[slot] = Worn(slot) end -- older locks
     end
-    Build()
+    Make.All()
     wasStealthed = IsStealthed()
     Scan()
     ApplyKeys()
@@ -2772,6 +2931,7 @@ end
 function on.PLAYER_REGEN_DISABLED()
     -- Runs just before the game locks the panel, so tidy up now.
     StopMoving()
+    EndPractice("A real fight. Practice stopped.")
     if binding then SetBinding(false) end
     Refresh()
 end
