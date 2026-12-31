@@ -5,7 +5,7 @@
 local TOP, BOTTOM = 13, 14
 local SLOT_NAME = { [TOP] = "top", [BOTTOM] = "bottom" }
 local MAX_SPOTS, COLS = 36, 6
-local SET_NAMES = { "Opener", "Fight", "Escape" }
+local SET_NAMES = { "Opener", "Fight", "Escape", "Travel", "Raid" } -- and a sixth, if you add one
 local ART = "Interface\\AddOns\\TrinketDeck\\art\\"
 local EMPTY = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Trinket"
 -- Filled in by the chosen style.
@@ -23,7 +23,7 @@ local MAX_RANKS = 10
 local EQUIP_LOCK = 31
 local tries, worker = 0, nil
 local gathering, gatherSteps = false, 0
--- While you practise, sim stands in for your bags, worn slots and cooldowns, and
+-- During the demo, sim stands in for your bags, worn slots and cooldowns, and
 -- char is a throwaway copy. Nothing in here ever reaches the real ones.
 local sim
 local wasStealthed = false
@@ -368,7 +368,7 @@ local function EffectTime(id)
     return best
 end
 
-local function KeepTime(id) return char.keep[id] or sim and 6 or EffectTime(id) end
+local function KeepTime(id) return char.keep[id] or sim and 4 or EffectTime(id) end
 
 local function RankOf(id)
     for i, ranked in ipairs(char.rank) do
@@ -725,12 +725,12 @@ local STYLES = {
         text = "C_Text.ttf", bold = "C_Bold.ttf", grow = 2, outline = "OUTLINE",
         colors = { gold = { 1, .93, .62 }, teal = { .64, 1, .73 }, grey = { .95, .95, .95 }, ivory = { 1, 1, 1 }, fight = { 1, .55, .49 } },
         calm = { 1, 1, 1 },
-        slot = { w = 80, h = 80, x = { 50, 142 }, y = -8, mask = "c_mask", base = "c_base", rim = "c_rim", lit = "c_lit",
+        slot = { w = 78, h = 78, x = { 25, 205 }, y = -38, mask = "c_mask", base = "c_base", rim = "c_rim", lit = "c_lit",
             wait = { 1, 1, 1 }, lock = { "BOTTOMLEFT", 2, 2 }, next = { 34, 34, 9, 9 } },
         spot = { w = 36, h = 36, mask = "c_mask", base = "c_base", rim = "c_rim", lit = "c_lit", wait = { 1, 1, 1 }, hover = 1.18 },
-        main = { 272, 142 }, bench = { x = 11, y = -4, px = 43, py = 43, lean = 0, tail = 40, foot = "CENTER", footY = 4 },
-        title = { "TOP", -58, -120 }, rank = { 114, -118, 62, 20 }, gear = { 184, -119, 18 },
-        sets = { { 6, -96 }, { 93, -96 }, { 180, -96 }, w = 86, h = 20, align = "CENTER" },
+        main = { 308, 178 }, bench = { x = 25, y = -2, px = 44.4, py = 43, lean = 0, tail = 40, foot = "CENTER", footY = 4 },
+        title = { "LEFT", 26, -9 }, rank = { 109, -40, 90, 44 }, gear = { 264, -9, 18 },
+        sets = { { 24, -126 }, { 113, -126 }, { 202, -126 }, { 24, -152 }, { 113, -152 }, { 202, -152 }, w = 82, h = 23, align = "CENTER" },
         button = { file = "c_btn", margin = 10 },
         row = { file = "c_btn", margin = 10, color = { .17, .15, .165 } },
         switch = { track = "c_pill", margin = 8, knob = "c_knob", w = 34, h = 16, kw = 18, kh = 18, on = { .3, .74, .45 }, off = { .36, .33, .35 }, knobOn = { 1, 1, 1 }, knobOff = { .86, .84, .85 } },
@@ -742,12 +742,12 @@ local STYLES = {
         text = "D_Text.ttf", bold = "D_Bold.ttf", grow = 2,
         colors = { gold = { .74, .97, .27 }, teal = { .92, .95, .84 }, grey = { .81, .84, .7 }, ivory = { .92, .94, .85 }, fight = { .74, .97, .27 } },
         calm = { .92, .94, .85 },
-        slot = { w = 70, h = 70, x = { 25, 105 }, y = -43, mask = "d_mask", base = "d_base", rim = "d_rim", lit = "d_lit",
+        slot = { w = 70, h = 70, x = { 29, 209 }, y = -44, mask = "d_mask", base = "d_base", rim = "d_rim", lit = "d_lit",
             wait = { .72, .96, .24 }, locked = { .93, .95, .86 }, lock = { "TOPLEFT", -1, 1 }, next = { 34, 34, 4, -4 }, wipe = "d_wipe" },
         spot = { w = 36, h = 36, mask = "dp_mask", base = "dp_base", rim = "dp_rim", lit = "dp_lit", wait = { .72, .96, .24 }, hover = 1.08, wipe = "d_wipe" },
-        main = { 284, 126 }, bench = { x = 21, y = -3, px = 41, py = 41, lean = 0, tail = 54, foot = "CENTER", footY = 2 },
-        title = { "LEFT", 24, -20 }, rank = { 168, -18, 70, 20 }, gear = { 244, -19, 18 },
-        sets = { { 185, -45 }, { 185, -70 }, { 185, -95 }, w = 78, h = 22, align = "LEFT", file = "d_arrow" },
+        main = { 308, 178 }, bench = { x = 25, y = -3, px = 44.4, py = 42, lean = 0, tail = 54, foot = "CENTER", footY = 2 },
+        title = { "LEFT", 26, -20 }, rank = { 109, -44, 90, 44 }, gear = { 266, -19, 18 },
+        sets = { { 24, -126 }, { 113, -126 }, { 202, -126 }, { 24, -152 }, { 113, -152 }, { 202, -152 }, w = 82, h = 23, align = "CENTER", file = "d_btn", margin = 9 },
         button = { file = "d_btn", margin = 9 },
         row = { file = "d_slot", margin = 8, color = { .215, .205, .165 } },
         switch = { track = "d_slot", margin = 7, knob = "d_knob", w = 38, h = 15, kw = 24, kh = 24, on = { .5, .74, .12 }, off = { .24, .23, .18 }, knobOn = { .82, 1, .42 }, knobOff = { .66, .65, .56 } },
@@ -759,12 +759,12 @@ local STYLES = {
         text = "E_Text.ttf", bold = "E_Bold.ttf", grow = 2,
         colors = { gold = { 1, 1, 1 }, teal = { 1, .72, .75 }, grey = { .93, .93, .95 }, ivory = { 1, 1, 1 }, fight = { 1, 1, 1 } },
         calm = { 1, 1, 1 },
-        slot = { w = 86, h = 74, x = { 4, 88 }, y = -38, mask = "e_mask", base = "e_base", rim = "e_rim", lit = "e_lit", crop = .14,
+        slot = { w = 86, h = 74, x = { 16, 206 }, y = -42, mask = "e_mask", base = "e_base", rim = "e_rim", lit = "e_lit", crop = .14,
             wait = { .93, .15, .25 }, locked = { 1, 1, 1 }, lock = { "TOPLEFT", 11, 3 }, next = { 40, 34, 9, 9, top = true }, wipe = "e_wipe", tag = true },
         spot = { w = 45, h = 36, mask = "e_mask", lit = "e_cell", wait = { 1, 1, 1 }, crop = .14, hover = 1.12, wipe = "e_wipe" },
-        main = { 288, 120 }, bench = { x = 24, y = -6, px = 41.5, py = 42, lean = 8.93, tail = 42, foot = "LEFT", footY = 7 },
-        title = { "LEFT", 26, -8 }, rank = { 172, -4, 80, 24 }, gear = { 258, -5, 18 },
-        sets = { { 186, -40 }, { 181, -66 }, { 176, -92 }, w = 94, h = 22, align = "CENTER", file = "e_pair", extra = 3 },
+        main = { 312, 178 }, bench = { x = 32, y = -6, px = 43.5, py = 42, lean = 8.93, tail = 42, foot = "LEFT", footY = 7 },
+        title = { "LEFT", 26, -8 }, rank = { 109, -44, 90, 44 }, gear = { 280, -5, 18 },
+        sets = { { 22, -125 }, { 115, -125 }, { 208, -125 }, { 16, -151 }, { 109, -151 }, { 202, -151 }, w = 90, h = 22, align = "CENTER", file = "e_pair", extra = 3 },
         button = { file = "e_btn", margin = 10, flat = true },
         row = { file = "e_btn", margin = 10, flat = true, color = { .15, .155, .19 } },
         switch = { track = "e_btn", margin = 8, flat = true, knob = "e_tab", w = 40, h = 16, kw = 21, kh = 16, on = { .91, .14, .23 }, off = { .3, .31, .37 }, knobOn = { 1, 1, 1 }, knobOff = { .74, .75, .8 } },
@@ -776,6 +776,48 @@ local STYLES = {
 
 local skins = {}
 -- Runs now if a style is already chosen, and again on every change of style.
+-- One theme for each class. They share a build: a quiet surface, thin metal
+-- lines, one accent, and their own way of changing a trinket.
+do
+    local function Hex(h) return { tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 4), 16) / 255, tonumber(h:sub(5, 6), 16) / 255 } end
+    local function Mix(a, b, k) return { a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k } end
+    local dark = { .04, .043, .05 }
+    for _, t in ipairs({
+        -- key, class, name, art, spare shape, round buttons, fonts and how much bigger they run, ink, accent, light metal, metal
+        { "warrior", "WARRIOR", "Gunmetal", "w", "sq", false, "Marcellus", "Marcellus", 2, "dfe1e3", "d0705f", "e4e7ea", "8b929a" },
+        { "paladin", "PALADIN", "Vigil", "p", "ar", false, "Garamond", "Cinzel", 1, "efe6d1", "e6c880", "fbeabd", "b8954f" },
+        { "hunter", "HUNTER", "Bearing", "h", "ro", true, "Caslon", "Caslon", 0, "e3e4d8", "d9a566", "e8cfa4", "97774b" },
+        { "razor", "ROGUE", "Razor", "d", "sq", false, "Spectral", "Spectral", 2, "dfddd6", "b5c67c", "dedfdc", "83857f" },
+        { "priest", "PRIEST", "Eclipse", "i", "rd", true, "CormorantG", "CormorantG", 4, "ece8e2", "c6b3ea", "fbf6ec", "a69fae" },
+        { "shaman", "SHAMAN", "Tidemark", "s", "sq", false, "Forum", "Forum", 3, "e0e8ea", "93c9da", "f0c9a8", "a87352" },
+        { "mage", "MAGE", "Orrery", "m", "sq", false, "Bellefair", "Bellefair", 3, "e4eaf4", "9dc0f5", "f0f5fb", "8a9bb5" },
+        { "warlock", "WARLOCK", "Covenant", "l", "rd", false, "CormorantG", "CormorantU", 4, "e9e0ec", "8fd0ac", "e0c9ec", "8a6f9c" },
+        { "druid", "DRUID", "Herbarium", "u", "lf", false, "Garamond", "Garamond", 2, "e4e8da", "dca873", "e6dcae", "93895a" },
+    }) do
+        local key, class, name, letter, shape, round, text, bold, grow = unpack(t, 1, 9)
+        local ink, accent, bright, metal = Hex(t[10]), Hex(t[11]), Hex(t[12]), Hex(t[13])
+        local file, spare = "F" .. letter .. "_", "Fs" .. shape .. "_"
+        local button = { file = round and "F_btnr" or "F_btn", margin = round and 12 or 6 }
+        STYLES[key] = {
+            name = name, fine = letter, class = class,
+            text = "F_" .. text .. ".ttf", bold = "F_" .. bold .. ".ttf", grow = grow, caps = letter == "p" and -1 or grow,
+            colors = { gold = accent, teal = bright, grey = Mix(ink, metal, .3), ivory = ink, fight = accent },
+            calm = ink, metal = metal,
+            slot = { w = 78, h = 78, x = { 25, 205 }, y = -40, mask = file .. "mask", base = file .. "base", rim = file .. "rim", lit = file .. "lit",
+                wait = accent, locked = bright, lock = { (letter == "w" or letter == "l" or letter == "u") and "BOTTOMLEFT" or "TOPLEFT", -8, (letter == "w" or letter == "l" or letter == "u") and -5 or 1 }, next = { 34, 34, 5, -5 }, hover = 1.02 },
+            spot = { w = 36, h = 36, mask = spare .. "mask", base = spare .. "base", rim = spare .. "rim", lit = spare .. "lit", tint = metal, wait = accent, hover = 1.07 },
+            main = { 308, 178 }, bench = { x = 25, y = -2, px = 44.4, py = 43, lean = 0, tail = letter == "l" and 52 or 44, foot = "CENTER", footY = 3 },
+            title = { "LEFT", 26, -20 }, rank = { 109, -42, 90, 44 }, gear = { 264, -20, 16 },
+            sets = { { 24, -126 }, { 113, -126 }, { 202, -126 }, { 24, -152 }, { 113, -152 }, { 202, -152 }, w = 82, h = 23, align = "CENTER" },
+            button = button, row = { file = button.file, margin = button.margin, color = Mix(dark, metal, .45) },
+            switch = { track = "c_pill", margin = 8, knob = "c_knob", w = 32, h = 14, kw = 16, kh = 16, on = Mix(dark, accent, .7), off = Mix(dark, metal, .5), knobOn = Mix(accent, { 1, 1, 1 }, .75), knobOff = Mix(metal, { 1, 1, 1 }, .35) },
+            tone = { normal = { Mix(dark, metal, .68), ink }, light = { Mix(dark, metal, .85), ink }, on = { accent, { 1, 1, 1 } } },
+            ring = "F_ring",
+        }
+        table.insert(STYLE_ORDER, key)
+    end
+end
+
 local function Skin(apply)
     table.insert(skins, apply)
     if T then apply(T) end
@@ -808,7 +850,7 @@ local function Text(parent, size, how)
     Skin(function()
         local bold = how == "bold" or how == "label"
         local flags = (how == "label" or T.outline and how ~= "window") and "OUTLINE" or ""
-        f.file, f.size, f.flags = ART .. (bold and T.bold or T.text), size + T.grow, flags
+        f.file, f.size, f.flags = ART .. (bold and T.bold or T.text), size + (bold and T.caps or T.grow), flags
         if f:SetFont(f.file, f.size, flags) == false then
             f.file, f.size = STANDARD_TEXT_FONT, size
             f:SetFont(f.file, f.size, flags)
@@ -844,6 +886,7 @@ function Ease.Fade()
         local solid = T == STYLES.float and 1 or db.ground
         ground:SetAlpha(window and math.max(.6, solid) or solid)
     end
+    Ease.motif:SetAlpha(.3 * db.ground)
 end
 
 local function Panel(frame, mainPanel)
@@ -868,9 +911,56 @@ local function Panel(frame, mainPanel)
     band:SetPoint("TOPLEFT", 14, -12)
     band:SetPoint("TOPRIGHT", -18, -12)
     band:SetHeight(26)
+    -- The class themes: a surface and its engraved edge. The main panel grows
+    -- with your trinkets, so its picture stretches only through its straight middle.
+    local surface, edge = {}, {}
+    if mainPanel then
+        for k, list in ipairs({ surface, edge }) do
+            for i = 1, 3 do
+                list[i] = Art(frame, k == 1 and "BACKGROUND" or "BORDER", nil, k == 1 and -2 or 2)
+                list[i]:SetTexCoord(0, 1, i == 1 and 0 or i == 2 and 220 / 380 or 294 / 380, i == 1 and 220 / 380 or i == 2 and 294 / 380 or 1)
+            end
+            list[1]:SetHeight(220)
+            list[1]:SetPoint("TOPLEFT", -22, 40)
+            list[1]:SetPoint("TOPRIGHT", 22, 40)
+            list[3]:SetHeight(86)
+            list[3]:SetPoint("BOTTOMLEFT", -22, -26)
+            list[3]:SetPoint("BOTTOMRIGHT", 22, -26)
+            list[2]:SetPoint("TOPLEFT", -22, -180)
+            list[2]:SetPoint("BOTTOMRIGHT", 22, 60)
+        end
+        for i = 1, 3 do Ease.grounds[surface[i]] = false end
+        Ease.motif = Art(frame, "BACKGROUND", nil, 1)
+        Ease.motif:SetSize(300, 260)
+        Ease.motif:SetPoint("TOP", 0, -5)
+        Ease.edge = edge
+    else
+        surface[1], edge[1] = Art(frame, "BACKGROUND", nil, -2), Art(frame, "BORDER", nil, 2)
+        for _, t in ipairs({ surface[1], edge[1] }) do
+            Slice(t, 40)
+            t:SetAllPoints()
+        end
+        Ease.grounds[surface[1]] = true
+    end
+    Skin(function()
+        for k, list in ipairs({ surface, edge }) do
+            for _, t in ipairs(list) do
+                t:SetShown(T.fine ~= nil)
+                if T.fine then t:SetTexture(ART .. "F" .. T.fine .. (mainPanel and (k == 1 and "_ground" or "_frame") or k == 1 and "_sheet" or "_line")) end
+            end
+        end
+        if mainPanel then
+            Ease.motif:SetShown(T.fine ~= nil)
+            if T.fine then
+                Ease.motif:SetTexture(ART .. "F" .. T.fine .. "_motif")
+                Ease.motif:SetVertexColor(unpack(T.metal))
+                for _, t in ipairs(edge) do t:SetVertexColor(1, 1, 1) end
+            end
+        end
+    end)
     Skin(function()
         local rogue = T == STYLES.rogue
-        solid:SetShown(rogue or not mainPanel)
+        solid:SetShown((rogue or not mainPanel) and not T.fine)
         solid:SetTexture(ART .. (rogue and "d_panel" or T == STYLES.strike and "e_panel" or "c_panel"))
         Slice(solid, rogue and 44 or T == STYLES.strike and 10 or 20)
         grain:SetShown(rogue)
@@ -1249,6 +1339,289 @@ local MOVES = {
     },
 }
 
+---------------------------------------------------------------- class theme motion
+
+-- Slow and exact: thin lines, soft dust, nothing bounces.
+local function Clamp(k) return math.min(1, math.max(0, k)) end
+
+local function Motes(to, count, color, up)
+    for _ = 1, count do
+        local size = Between(3, 7)
+        Emit({ to = to, art = "F_mote", c = color, x = Between(-36, 36), y = Between(-32, 32), vx = Between(-6, 6), vy = Between(5, 17) * (up or 1),
+            life = Between(.9, 1.8), delay = math.random() * .3, draw = function(_, t, f)
+                t:SetSize(size, size)
+                t:SetAlpha(math.sin(f * math.pi) * .8)
+            end })
+    end
+end
+
+-- A drawn ring (marks, scales) that turns into place and fades.
+local function Dial(to, art, size, color, turn, life)
+    Emit({ to = to, art = art, c = color, life = life, draw = function(_, t, f)
+        local k = EaseBoth(math.min(1, (1 - f) * 1.6))
+        t:SetSize(size * (1.22 - .22 * k), size * (1.22 - .22 * k))
+        t:SetRotation(turn * (1 - k))
+        t:SetAlpha(math.min(1, f * 3) * math.min(1, (1 - f) * 8))
+    end })
+end
+
+function Pixel.BuildFine(b)
+    b.ghosts = {}
+    local slot = Mask(b.art, b.art, "slot")
+    for i = 1, 6 do -- copies of the old or new picture, each with its own cut-out
+        local g = b.art:CreateTexture(nil, "ARTWORK", nil, 1)
+        g.cut = b.art:CreateMaskTexture()
+        g:AddMaskTexture(slot)
+        g:AddMaskTexture(g.cut)
+        g:Hide()
+        b.ghosts[i] = g
+    end
+    b.disc, b.band = Art(b.art, "ARTWORK", "F_disc", 2), Art(b.art, "ARTWORK", "F_band", 2)
+    for _, t in ipairs({ b.disc, b.band }) do
+        t:AddMaskTexture(slot)
+        t:Hide()
+    end
+    -- Light that runs once around the rim, and the druid's stem. The game's own
+    -- clock sweep draws both.
+    for _, name in ipairs({ "trace", "stem" }) do
+        local c = CreateFrame("Cooldown", nil, b.art, "CooldownFrameTemplate")
+        b[name] = c
+        c:SetPoint("CENTER")
+        c:EnableMouse(false)
+        c:SetReverse(true)
+        c:SetDrawBling(false)
+        c:SetDrawEdge(false)
+        c:SetHideCountdownNumbers(true)
+        c:Hide()
+    end
+    Skin(function()
+        Pixel.EndChange(b)
+        if not T.fine then return end
+        b.trace:SetSize(T.slot.w * (1 + BLEED * 2), T.slot.h * (1 + BLEED * 2))
+        b.trace:SetSwipeTexture(ART .. T.slot.lit)
+        b.trace:SetSwipeColor(1, 1, 1, 1)
+        b.stem:SetSize(112, 112)
+        b.stem:SetSwipeTexture(ART .. "F_stem")
+        b.stem:SetSwipeColor(T.slot.locked[1], T.slot.locked[2], T.slot.locked[3], 1)
+    end)
+end
+
+function Pixel.Sweep(b, name, seconds, delay)
+    local c, begun = b[name], false
+    if not c or not Moving() then return end
+    Tween(b, name, seconds, function(k)
+        if not begun then
+            begun = true
+            c:SetCooldown(GetTime(), seconds * 1.02)
+            c:Show()
+        end
+        c:SetAlpha(k < .65 and 1 or (1 - k) / .35)
+    end, function() c:Hide() end, delay)
+end
+
+-- cut is the shape it shows through; size is how big that shape is, in slots.
+function Pixel.Ghost(b, i, id, cut, size)
+    local g, crop = b.ghosts[i], T.slot.crop or 0
+    g:SetTexture(ItemIcon(id))
+    g:SetTexCoord(.07, .93, .07 + crop, .93 - crop)
+    g:ClearAllPoints()
+    g:SetAllPoints(b.art)
+    g:SetAlpha(1)
+    g.cut:SetTexture(ART .. (cut or "white"), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    Pixel.Cut(b, g, size or 1.7)
+    g:Show()
+    return g
+end
+function Pixel.Cut(b, g, size, point)
+    g.cut:ClearAllPoints()
+    g.cut:SetPoint("CENTER", b.art, point or "CENTER", 0, 0)
+    g.cut:SetSize(math.max(.1, b.w * size), math.max(.1, b.h * size))
+end
+function Pixel.IconAt(b, size, up)
+    b.icon:ClearAllPoints()
+    b.icon:SetPoint("CENTER", b.art, "CENTER", 0, up or 0)
+    b.icon:SetSize(b.w * size, b.h * size)
+end
+function Pixel.EndChange(b)
+    b.changing = nil
+    for _, g in ipairs(b.ghosts) do g:Hide() end
+    b.disc:Hide()
+    b.band:Hide()
+    b.icon:ClearAllPoints()
+    b.icon:SetAllPoints(b.art)
+    b.icon:SetAlpha(1)
+end
+
+-- { seconds, start, step }. In step, t is seconds so far and once(n) is true the
+-- first time its moment has passed.
+Pixel.CHANGE = {
+    w = { .75, function(b, old) if old then Pixel.Ghost(b, 1, old) end end, function(b, t, once, accent, metal)
+        b.ghosts[1]:SetAlpha(1 - Clamp(t / .26))
+        local k = Clamp((t - .14) / .4)
+        Pixel.IconAt(b, 1.32 - .32 * k * k * k)
+        b.icon:SetAlpha(Clamp((t - .14) / .3))
+        if once(.54) then
+            Pixel.Sweep(b, "trace", .6)
+            Ring(b, 82, 116, metal, .7)
+            Motes(b, 7, metal)
+        end
+    end },
+    p = { 1, function(b, old) if old then Pixel.Ghost(b, 1, old) end b.band:Show() end, function(b, t, once, accent)
+        local k, g = EaseBoth(Clamp(t / .9)), b.ghosts[1]
+        g:ClearAllPoints()
+        g:SetPoint("BOTTOM", b.art, "BOTTOM", 0, 0)
+        g:SetSize(b.w, math.max(.1, b.h * (1 - k)))
+        g:SetTexCoord(.07, .93, .07 + .86 * k, .93)
+        g:SetAlpha(k < 1 and 1 or 0)
+        b.band:SetVertexColor(1, .95, .8)
+        b.band:SetSize(b.w, 24)
+        b.band:ClearAllPoints()
+        b.band:SetPoint("CENTER", b.art, "TOP", 0, -b.h * k)
+        b.band:SetAlpha(1 - Clamp((t - .84) / .12))
+        if once(.62) then Pixel.Sweep(b, "trace", .8); Motes(b, 10, accent, -.5) end
+    end },
+    h = { .96, function(b, old, new, _, accent)
+        if old then Pixel.Ghost(b, 1, old, "F_round") end
+        Pixel.Ghost(b, 2, new, "F_round", 0)
+        b.icon:SetAlpha(0)
+        Dial(b, "F_marks", 112, accent, 1.4, 1.2)
+    end, function(b, t, once)
+        Pixel.Cut(b, b.ghosts[1], 1.05 * (1 - EaseBoth(Clamp(t / .4))))
+        Pixel.Cut(b, b.ghosts[2], 1.05 * EaseBoth(Clamp((t - .44) / .48)))
+        if once(.88) then Pixel.Sweep(b, "trace", .6) end
+    end },
+    d = { .9, function(b, old, _, _, _, metal)
+        if old then Pixel.Ghost(b, 1, old, "F_cut1", 1); Pixel.Ghost(b, 2, old, "F_cut2", 1) end
+        Slash(b, .785, 128, 5, metal, .45)
+    end, function(b, t, once)
+        local k = Clamp((t - .2) / .65)
+        k = EaseBoth(k)
+        for i = 1, 2 do
+            local g, way = b.ghosts[i], i == 1 and -1 or 1
+            g:ClearAllPoints()
+            g:SetPoint("CENTER", b.art, "CENTER", way * 12 * k, -way * 7 * k)
+            g:SetSize(b.w, b.h)
+            g.cut:ClearAllPoints()
+            g.cut:SetPoint("CENTER", b.art, "CENTER", way * 12 * k, -way * 7 * k)
+            g:SetAlpha(1 - k)
+        end
+        if once(.62) then Pixel.Sweep(b, "trace", .6) end
+    end },
+    i = { 1.3, function(b, old) if old then Pixel.Ghost(b, 1, old) end b.disc:SetSize(b.w * 1.06, b.h * 1.06); b.disc:Show() end, function(b, t, once, accent, metal)
+        local x = t < .55 and -1.1 * (1 - EaseBoth(Clamp(t / .55))) or 1.1 * EaseBoth(Clamp((t - .72) / .56))
+        b.disc:ClearAllPoints()
+        b.disc:SetPoint("CENTER", b.art, "CENTER", x * b.w, 0)
+        if once(.6) then
+            b.ghosts[1]:Hide()
+            for i = 0, 2 do Ring(b, 80, 92 + i * 13, i == 0 and metal or accent, .9 + i * .2) end
+        end
+    end },
+    s = { .9, function(b, old, new, into, accent)
+        if old then Pixel.Ghost(b, 1, old) end
+        Pixel.Ghost(b, 2, new, "F_round", 0)
+        b.icon:SetAlpha(0)
+        for i = 0, 3 do Ring(b, 8, 122, accent, 1.1, .1 + i * .13) end
+        local x, y = (into or b):GetCenter()
+        local x2, y2 = b:GetCenter()
+        if not into or not x or not x2 then return end
+        -- A thread of lightning, drawn in short straight pieces.
+        x, y = x - x2, y - y2
+        local px, py = x, y
+        for i = 1, 8 do
+            local k = i / 8
+            local qx, qy = x * (1 - k) + (i < 8 and Between(-6, 6) or 0), y * (1 - k) + (i < 8 and Between(-6, 6) or 0)
+            local long, angle = math.sqrt((qx - px) ^ 2 + (qy - py) ^ 2), math.atan2(qy - py, qx - px)
+            Emit({ to = b, art = "slash", c = accent, x = (px + qx) / 2, y = (py + qy) / 2, life = .42, draw = function(_, tex, f)
+                tex:SetSize(math.max(1, long * 1.35), 3.4)
+                tex:SetRotation(angle)
+                tex:SetAlpha(f * (.6 + .4 * math.sin(f * 60)))
+            end })
+            px, py = qx, qy
+        end
+    end, function(b, t, once)
+        b.ghosts[1]:SetAlpha(1 - Clamp(t / .62))
+        Pixel.Cut(b, b.ghosts[2], 1.1 * EaseOut(Clamp((t - .1) / .76)))
+        if once(.58) then Pixel.Sweep(b, "trace", .7) end
+    end },
+    m = { 1, function(b, old, _, _, accent)
+        if old then for i = 1, 6 do Pixel.Ghost(b, i, old, "F_wedge" .. i, 1.7) end end
+        Dial(b, "F_ticks", 116, accent, 1.2, 1.5)
+        Dial(b, "F_ticks2", 122, accent, -1.2, 1.5)
+    end, function(b, t, once, _, metal)
+        for i = 1, 6 do b.ghosts[i]:SetAlpha(1 - Clamp((t - .12 - i * .095) / .28)) end
+        if once(.74) then Pixel.Sweep(b, "trace", .7); Motes(b, 6, metal) end
+    end },
+    l = { .96, function(b, old, _, _, accent)
+        if old then Pixel.Ghost(b, 1, old) end
+        b.icon:SetAlpha(0)
+        for i = 1, 14 do
+            Emit({ to = b, art = "smoke", c = i % 5 == 0 and accent or { .085, .05, .11 }, x = Between(-30, 30), y = Between(-42, -14), vx = Between(-6, 6),
+                vy = Between(22, 46), size = Between(24, 42), life = Between(.9, 1.5), delay = math.random() * .45 })
+        end
+    end, function(b, t, once)
+        local k, g = Clamp(t / .44), b.ghosts[1]
+        g:ClearAllPoints()
+        g:SetPoint("CENTER", b.art, "CENTER", 0, -28 * k * k)
+        g:SetSize(b.w, b.h)
+        g:SetAlpha(1 - k)
+        local rise = Clamp((t - .34) / .6)
+        Pixel.IconAt(b, 1, -22 * (1 - EaseOut(rise)))
+        b.icon:SetAlpha(rise)
+        if once(.46) then Pixel.Sweep(b, "trace", .8) end
+    end },
+    u = { .95, function(b, old, new)
+        if old then Pixel.Ghost(b, 1, old) end
+        Pixel.Ghost(b, 2, new, "F_round", 0)
+        b.icon:SetAlpha(0)
+        Pixel.Sweep(b, "stem", 1.5)
+    end, function(b, t, once, accent)
+        b.ghosts[1]:SetAlpha(1 - Clamp(t / .9))
+        Pixel.Cut(b, b.ghosts[2], 3 * EaseBoth(Clamp(t / .92)), "BOTTOMLEFT")
+        if once(.7) then Motes(b, 8, accent) end
+    end },
+}
+
+function Pixel.Change(b, old, new, into)
+    local how = Pixel.CHANGE[T.fine]
+    local accent, metal, passed = T.slot.wait, T.slot.locked, {}
+    Pixel.EndChange(b)
+    b.changing = true
+    how[2](b, old, new, into, accent, metal)
+    Tween(b, "change", how[1], function(k)
+        if not b.changing then return end
+        local t = k * how[1]
+        how[3](b, t, function(at)
+            if t < at or passed[at] then return false end
+            passed[at] = true
+            return true
+        end, accent, metal)
+    end, function() Pixel.EndChange(b) end)
+end
+
+Pixel.quiet = {
+    land = function(b) Pixel.Sweep(b, "trace", .6) end,
+    use = function(b)
+        Pixel.Sweep(b, "trace", .6)
+        Ring(b, 80, 128, T.slot.wait, 1)
+        Ring(b, 80, 142, T.slot.locked, 1, .16)
+        Motes(b, 7, T.slot.wait)
+    end,
+    ready = function(b, size)
+        if b.trace then Pixel.Sweep(b, "trace", .9) else Ring(b, size * 1.05, size * 1.6, T.slot.wait, .9) end
+    end,
+    lock = function(b) Pixel.Sweep(b, "trace", .5) end,
+    -- The metal edge warms to the accent while you fight.
+    fight = function(on)
+        local c = T.slot.wait
+        Tween(main, "warm", .9, function(k)
+            if not T.fine then return end
+            k = on and k or 1 - k
+            for _, t in ipairs(Ease.edge) do t:SetVertexColor(1 + (c[1] * 1.15 - 1) * k, 1 + (c[2] * 1.15 - 1) * k, 1 + (c[3] * 1.15 - 1) * k) end
+        end)
+    end,
+}
+for key, look in pairs(STYLES) do look.moves = look.fine and Pixel.quiet or MOVES[key] end
+
 -- Travelling pictures, used by the styles where a trinket visibly moves.
 local flyers = {}
 local function Fly(icon, from, to, big, small, seconds, curve, hop, landed)
@@ -1301,7 +1674,7 @@ end
 local function PlaySwap(b, old, new)
     if not Moving() then return end
     local out, into = old and bags[old] and SpotOf(old), new and SpotOf(new)
-    local moves = MOVES[db.style]
+    local moves = T.moves
     b.landing = (b.landing or 0) + 1
     local mine = b.landing
     local function Land()
@@ -1309,6 +1682,7 @@ local function PlaySwap(b, old, new)
         b.icon:SetAlpha(1)
         moves.land(b)
     end
+    if new and T.fine then return Pixel.Change(b, old, new, into) end
     if not new then b.icon:SetAlpha(1) return end -- PIXEL 5: an emptied slot mustn't stay invisible
     -- PIXEL 5: when the two worn trinkets trade places, they cross over.
     local across = equipped[Other(b.slot)]
@@ -1391,6 +1765,13 @@ local function DressIcon(b, kind)
     b.wipe = Art(b.art, "ARTWORK", nil, 2)
     b.wipe:AddMaskTexture(Mask(b.art, b.art, kind))
     b.wipe:Hide()
+    -- The class themes dim a cooling trinket, and their bright rim runs down like a clock.
+    b.veil = Art(b.art, "ARTWORK", "white", 2)
+    b.veil:SetAllPoints()
+    b.veil:SetVertexColor(.027, .031, .043)
+    b.veil:SetAlpha(.7)
+    b.veil:AddMaskTexture(Mask(b.art, b.art, kind))
+    b.veil:Hide()
     b.tagBar = Art(b.art, "ARTWORK", "white", 3)
     b.tagBar:AddMaskTexture(Mask(b.art, b.art, kind))
     b.tagBar:SetPoint("BOTTOMLEFT")
@@ -1427,8 +1808,19 @@ local function DressIcon(b, kind)
         end
         local crop = look.crop or 0
         b.icon:SetTexCoord(.07, .93, .07 + crop, .93 - crop)
-        b.cooldown:SetSwipeTexture(ART .. look.mask)
+        b.rim:SetVertexColor(unpack(look.tint or { 1, 1, 1 }))
+        b.cooldown:SetSwipeTexture(ART .. (T.fine and look.lit or look.mask))
+        b.cooldown:ClearAllPoints()
+        if T.fine then
+            b.cooldown:SetSwipeColor(look.wait[1], look.wait[2], look.wait[3], .95)
+            b.cooldown:SetPoint("TOPLEFT", -look.w * BLEED, look.h * BLEED)
+            b.cooldown:SetPoint("BOTTOMRIGHT", look.w * BLEED, -look.h * BLEED)
+        else
+            b.cooldown:SetSwipeColor(.06, .03, .045, .74)
+            b.cooldown:SetAllPoints()
+        end
         b.cooldown:SetDrawSwipe(not look.wipe)
+        b.veil:Hide()
         if look.wipe then b.wipe:SetTexture(ART .. look.wipe) end
         b.wipe:Hide()
         b.rank:ClearAllPoints()
@@ -1481,17 +1873,17 @@ local coolEnds = {}
 local function Ready(id)
     coolEnds[id] = nil
     for _, b in pairs(equipped) do
-        if Worn(b.slot) == id then MOVES[db.style].ready(b, b.h) end
+        if Worn(b.slot) == id then T.moves.ready(b, b.h) end
     end
     local b = SpotOf(id)
-    if b then MOVES[db.style].ready(b, b.h) end
+    if b then T.moves.ready(b, b.h) end
 end
 
 local function WatchCooldown(b, start, duration)
     local id = b.slot and Worn(b.slot) or b.id
     if not id then return end
     if start and duration and duration > EQUIP_LOCK then
-        if b.slot and not coolEnds[id] and GetTime() - start < 1.5 then MOVES[db.style].use(b) end
+        if b.slot and not coolEnds[id] and GetTime() - start < 1.5 then T.moves.use(b) end
         coolEnds[id] = start + duration
     end
 end
@@ -1499,6 +1891,7 @@ end
 local function DrawWipe(b)
     local start, duration = b.coolStart, b.coolLength
     local left = start and (start + duration - GetTime()) / duration or 0
+    b.veil:SetShown(T.fine ~= nil and left > 0 and not b.working)
     if not T[b.kind].wipe or left <= 0 or not b:IsShown() or b.working then -- PIXEL 1
         b.wipe:Hide()
         return
@@ -1577,6 +1970,7 @@ end
 -- PIXEL 1: while a trinket's effect runs, its outline burns down like a fuse
 -- with the seconds left on it. The dark cooldown only covers it afterwards.
 Pixel.glow = { float = { .45, 1, .66 }, rogue = { 1, .47, .3 }, strike = { 1, .85, .16 } }
+for key, look in pairs(STYLES) do if look.fine then Pixel.glow[key] = look.slot.wait end end
 
 function Pixel.BuildFuse(b)
     b.fuseTrack = Art(b.art, "OVERLAY", nil, 2)
@@ -1857,7 +2251,7 @@ local function Describe(owner, id)
     local home = bags[id]
     if sim then
         GameTooltip:SetItemByID(id)
-        if sim.sample and sim.sample[id] then Hint(GameTooltip, "A sample for the practice fight. You don't own it.") end
+        if sim.sample and sim.sample[id] then Hint(GameTooltip, "A sample for the demo. You don't own it.") end
     elseif owner.slot then
         GameTooltip:SetInventoryItem("player", owner.slot)
     elseif home then
@@ -1870,7 +2264,7 @@ local function Describe(owner, id)
     GameTooltip:Show()
 end
 
----------------------------------------------------------------- practice fight
+---------------------------------------------------------------- the demo
 
 do -- keeps these names out of the file's 200
 -- Real trinkets, so the pictures are real. The names are only for the first
@@ -1881,7 +2275,7 @@ local SAMPLES = {
     { 4381, "Minor Recombobulator" }, { 11122, "Carrot on a Stick" },
     { 744, "Thunderbrew's Boot Flask" }, { 10418, "Glimmering Mithril Insignia" },
 }
-local PRACTICE_SIZE, PRACTICE_COOL = 8, 45
+local PRACTICE_SIZE, PRACTICE_COOL = 8, 40
 
 local function Find(list, id)
     for i, other in ipairs(list) do if other == id then return i end end
@@ -1934,19 +2328,31 @@ end
 
 EndPractice = function(why)
     if not sim then return end
+    Ease.EndRename(false)
+    Ease.HideTour()
+    options:Hide()
+    ranks:Hide()
+    local kept = sim.kept
     char, sim = sim.char, nil
+    -- Names and settings go back to how you had them.
+    for i = 1, 6 do SET_NAMES[i] = char.names[i] or Ease.PAIR_NAMES[i] end
     ClearTimings()
-    Say(why or "Practice over. Your own trinkets are back.", TEAL)
+    local sized = db.scale ~= kept.scale
+    for key, value in pairs(kept) do if key ~= "style" then db[key] = value end end
+    if sized then ApplyLayout() end
+    if db.style ~= kept.style then ApplyStyle(kept.style) else Ease.Fade() end
+    Say(why or "Demo over. Your own trinkets are back.", TEAL)
     Refresh()
     Go()
 end
 
 StartPractice = function()
     if sim then return EndPractice() end
-    if InFight() then return Say("Already in a fight.") end
+    if InFight() then return Say("The demo has to wait until you're out of combat.", GOLD) end
     if binding then SetBinding(false) end
     if HasQueue() then return Say("A swap is still going on. Try again in a moment.", GOLD) end
-    local mine = { fight = true, worn = {}, bag = {}, cool = {}, names = {}, char = char, PutOn = SimPutOn, Use = SimUse }
+    local mine = { fight = false, worn = {}, bag = {}, cool = {}, names = {}, char = char,
+        kept = { scale = db.scale, ground = db.ground, style = db.style, sound = db.sound, motion = db.motion, locked = db.locked }, PutOn = SimPutOn, Use = SimUse }
     -- Your own trinkets first, then samples until there's enough to play with.
     Scan()
     local all = {}
@@ -1968,52 +2374,231 @@ StartPractice = function()
         if i <= 2 then mine.worn[TOP + i - 1] = id else table.insert(mine.bag, id) end
     end
     local sets = {}
-    for i, first in ipairs({ 3, 1, 5 }) do
+    for i, first in ipairs({ 3, 1, 5, 7, 2 }) do
         sets[i] = char.sets[i] or { [TOP] = all[first], [BOTTOM] = all[first + 1] }
     end
-    char = { order = CopyTable(all), rank = { unpack(all, 1, 6) }, sets = CopyTable(sets), keys = char.keys, keyItem = char.keyItem, names = char.names,
+    char = { order = CopyTable(all), rank = {}, sets = CopyTable(sets), keys = char.keys, keyItem = char.keyItem, names = CopyTable(char.names),
         lock = {}, keep = {}, rankSlots = "both", ranked = false }
     sim = mine
     gathering = false
     ClearTimings()
 
-    local function At(seconds, step)
-        C_Timer.After(seconds, function() if sim == mine then step() end end)
-    end
-    local function Phase(fight, seconds)
-        mine.fight, mine.ends = fight, GetTime() + seconds
-    end
-    -- First fight: line one up by hand.
-    Phase(true, 10)
-    Say("You're in a fight. Click a trinket to line it up.", GOLD)
-    At(4, function()
-        if HasQueue() then return end
-        Pick(sim.bag[1], TOP)
-        Say("Like this. It goes on when combat drops.", GOLD)
-    end)
-    At(10, function() Phase(false, 7); LeftCombat() end)
-    -- Second fight: let the ranking do it.
-    At(14, function() SetRanked(true) end)
-    At(17, function()
-        Phase(true, 10)
-        Say("Second fight, with Ranked on.", GOLD)
-        Refresh()
-    end)
-    At(19.5, function()
-        for _, id in ipairs(char.rank) do
-            local slot = Worn(TOP) == id and TOP or Worn(BOTTOM) == id and BOTTOM
-            if slot and select(2, CooldownOf(id)) == 0 then
-                SimUse(slot)
-                return Say("Your best trinket was used. The next one lines up.", GOLD)
-            end
-        end
-    end)
-    At(27, function() Phase(false, 13); LeftCombat() end)
-    At(31, function() Say("The best one comes back as soon as it's ready.", GOLD) end)
-    At(40, function() EndPractice() end)
+    options:Hide()
+    ranks:Hide()
+    Ease.Tour(mine)
     Refresh()
 end
 
+-- The tour: a pointer, a caption, and one thing at a time. Every step is
+-- { chapter, caption, what to point at, what to do there, seconds }.
+local function RowOf(name)
+    return function()
+        for _, b in ipairs(options.rows) do if b.title == name then return b end end
+    end
+end
+local function Fight(on)
+    return function()
+        sim.fight = on
+        if on then Refresh() else LeftCombat() end
+    end
+end
+local function Tidy()
+    Ease.EndRename(false)
+    options:Hide()
+    ranks:Hide()
+    sim.fight = false
+    if char.ranked then SetRanked(false) end
+    ClearQueue()
+    wipe(hold)
+    Go()
+end
+local function Open(window)
+    return function() if not window():IsShown() then (window() == ranks and Ease.ToggleRanks or Ease.ToggleOptions)() end end
+end
+local function AddNext()
+    if ranks.adds[1].id then AddRank(ranks.adds[1].id); RanksChanged() end
+end
+local function AddSpot() return ranks.adds[1] end
+local function SpotAt(i) return function() return spots[i] end end
+local function Type(word)
+    return function()
+        local mine = sim
+        Ease.Rename(5, true)
+        for i = 0, #word do
+            C_Timer.After(.3 + i * .16, function() if sim == mine and Ease.box:IsShown() then Ease.box:SetText(word:sub(1, i)) end end)
+        end
+        C_Timer.After(.9 + #word * .16, function() if sim == mine then Ease.EndRename(true) end end)
+    end
+end
+
+local TOUR = {
+    { "Swapping", "Welcome. These are sample trinkets, so nothing you own is used or swapped.", nil, Tidy, 4.5 },
+    { "Swapping", "Click a trinket to put it in your top slot.", SpotAt(3), function() Pick(spots[3].id, TOP) end, 4.5 },
+    { "Swapping", "Shift-click to put one in your bottom slot.", SpotAt(4), function() Pick(spots[4].id, BOTTOM) end, 4.5 },
+    { "Swapping", "Now you're in a fight. The game doesn't allow swaps in combat.", nil, Fight(true), 4 },
+    { "Swapping", "Click one anyway. It lines up and waits.", SpotAt(5), function() Pick(spots[5].id, TOP) end, 4.5 },
+    { "Swapping", "Combat drops, and it goes on by itself.", nil, Fight(false), 4.5 },
+    { "Ranked", "Ranked keeps your best ready trinkets on. Start by setting the order.", function() return main.order end, function() Tidy(); Open(function() return ranks end)() end, 5 },
+    { "Ranked", "Click your trinkets in order, best one first.", AddSpot, AddNext, 2.4 },
+    { "Ranked", "Click your trinkets in order, best one first.", AddSpot, AddNext, 1.8 },
+    { "Ranked", "Click your trinkets in order, best one first.", AddSpot, AddNext, 1.8 },
+    { "Ranked", "Click your trinkets in order, best one first.", AddSpot, AddNext, 2.4 },
+    { "Ranked", "Up and Dn change the order. You can also drag a row.", function() return ranks.rows[3].up end,
+        function() Pixel.moved = char.rank[3]; MoveRank(3, 2); RanksChanged() end, 4.5 },
+    { "Ranked", "Keep on: how long a trinket stays on after you use it, so its effect isn't cut short.", function() return ranks.rows[1].keep end, nil, 5.5 },
+    { "Ranked", "Lock keeps a trinket in its slot, whatever the order says.", function() return ranks.rows[2].lock end, nil, 4.5 },
+    { "Ranked", "Swaps in: let Ranked change both slots, or only one.", function() return ranks.picks[1] end, nil, 4.5 },
+    { "Ranked", "Switch it on, and your two best go on.", function() return ranks.power end, function() SetRanked(true); RefreshRanks() end, 4.5 },
+    { "Ranked", "In a fight, use your best one. When its effect ends, the next one lines up.", function() return equipped[Worn(TOP) == char.rank[1] and TOP or BOTTOM] end,
+        function() ranks:Hide(); Fight(true)(); sim.Use(Worn(TOP) == char.rank[1] and TOP or BOTTOM) end, 7 },
+    { "Ranked", "Combat drops, and the swap happens. When the best is ready again, it comes back.", nil, Fight(false), 7 },
+    { "Profiles", "Profiles put on two trinkets at once. Click one to wear it.", function() return setButtons[4] end, function() Tidy(); WearSet(4) end, 5 },
+    { "Profiles", "Click it again to go back to what you wore before.", function() return setButtons[4] end, function() Ease.pairAt = 0; WearSet(4) end, 4.5 },
+    { "Profiles", "The pencil gives a profile your own name.", function() return setButtons[5].pen end, Type("Hyjal"), 5 },
+    { "Profiles", "Shift + right-click saves the two trinkets you're wearing into a profile.", function() return setButtons[5] end, function() SaveSet(5) end, 5 },
+    { "Profiles", "Add profile makes a sixth one.", function() return setButtons[6] end, nil, 4 },
+    { "Settings", "The rest is in settings.", function() return main.gear end, function() Tidy(); Open(function() return options end)() end, 3.5 },
+    { "Settings", "Themes: one for each class, and three for anyone. Each character keeps its own.",
+        function() for _, b in ipairs(options.styles) do if b.style == (sim.kept.style == "mage" and "druid" or "mage") then return b end end end,
+        function() ApplyStyle(sim.kept.style == "mage" and "druid" or "mage") end, 4.5 },
+    { "Settings", "And back to yours.", function() for _, b in ipairs(options.styles) do if b.style == sim.kept.style then return b end end end,
+        function() ApplyStyle(sim.kept.style) end, 3 },
+    { "Settings", "When I stealth, wear: puts a profile on as you go into stealth, or after a Vanish.", RowOf("When I stealth, wear"), function() char.stealthSet = 1; RefreshOptions() end, 5.5 },
+    { "Settings", "After combat, wear: puts a profile on when a fight ends, ready for the next one.", RowOf("After combat, wear"), function() char.stealthSet, char.afterSet = nil, 2; RefreshOptions() end, 5.5 },
+    { "Settings", "Keep spares in: moves your spare trinkets into one bag.", RowOf("Keep spares in"), function() char.afterSet = nil; RefreshOptions() end, 4.5 },
+    { "Settings", "Size: click for bigger, right-click for smaller.", RowOf("Size"), function() db.scale = math.min(1.5, db.scale + .1); ApplyLayout(); RefreshOptions() end, 3.5 },
+    { "Settings", "Background: how solid the panel is, all the way down to clear.", RowOf("Background"), function()
+        db.scale = sim.kept.scale
+        ApplyLayout()
+        db.ground = .4
+        Ease.Fade()
+        RefreshOptions()
+    end, 5 },
+    { "Settings", "Lock panel in place stops you dragging it by accident.", RowOf("Lock panel in place"), function() db.ground = sim.kept.ground; Ease.Fade(); RefreshOptions() end, 4 },
+    { "Settings", "Sounds and Animations can each be turned off.", RowOf("Animations"), nil, 4 },
+    { "Settings", "Set keys gives any trinket or profile a key. Point at it and press the key you want.", RowOf("Set keys"), nil, 5.5 },
+    { "Settings", "That's everything. Watch this again any time from here.", RowOf("Demo"), nil, 4.5 },
+}
+
+local caption, pointer
+local function BuildTour()
+    caption = CreateFrame("Frame", "TrinketDeckTour", UIParent)
+    caption:SetSize(338, 112)
+    caption:SetFrameStrata("DIALOG")
+    caption:SetClampedToScreen(true)
+    caption:EnableMouse(true)
+    Panel(caption)
+    caption.title = Text(caption, 12, "bold")
+    caption.title:SetPoint("TOPLEFT", 24, -14)
+    caption.words = Text(caption, 11, "window")
+    caption.words:SetPoint("TOPLEFT", 24, -33)
+    caption.words:SetPoint("TOPRIGHT", -24, -33)
+    caption.words:SetWordWrap(true)
+    caption.words:SetMaxLines(3)
+    caption.words:SetJustifyH("LEFT")
+    caption.words:SetJustifyV("TOP")
+    caption.words.lines = 3
+    caption.count = Text(caption, 10, "window")
+    caption.count:SetPoint("BOTTOMLEFT", 24, 18)
+    for i, name in ipairs({ "Next part", "Stop" }) do
+        local b = Ease.SmallButton(caption, nil, i == 1 and 82 or 48, 20, "light")
+        b:SetPoint("BOTTOMRIGHT", i == 1 and -76 or -23, 14)
+        b.label:ClearAllPoints()
+        b.label:SetPoint("CENTER")
+        b.label:SetText(name)
+        b:SetScript("OnClick", function()
+            Click(false)
+            if i == 2 then return EndPractice() end
+            local at = sim.at
+            for n = at, #TOUR do
+                if TOUR[n][1] ~= TOUR[at][1] then return Ease.TourStep(sim, n) end
+            end
+            EndPractice()
+        end)
+        caption[i == 1 and "skip" or "stop"] = b
+    end
+    Skin(function()
+        caption.title:SetTextColor(unpack(T.fine and T.slot.wait or T.colors.gold))
+        caption.words:SetTextColor(unpack(IVORY))
+        caption.count:SetTextColor(unpack(GREY))
+    end)
+    pointer = CreateFrame("Frame", nil, UIParent)
+    pointer:SetFrameStrata("TOOLTIP")
+    pointer:SetSize(26, 26)
+    pointer:EnableMouse(false)
+    pointer.art = Art(pointer, "OVERLAY", "F_hand")
+    pointer.art:SetAllPoints()
+    pointer.ring = Art(pointer, "ARTWORK", "F_ring")
+    pointer.ring:SetPoint("CENTER", pointer, "TOPLEFT", 3, -2)
+    pointer.ring:SetAlpha(0)
+end
+
+function Ease.HideTour()
+    if caption then caption:Hide(); pointer:Hide() end
+end
+
+local function PointAt(target, act)
+    local x, y = target:GetCenter()
+    if not x or not target:IsVisible() then
+        pointer:Hide()
+        return act and act()
+    end
+    pointer:SetScale(db.scale)
+    if not pointer:IsShown() then pointer.x, pointer.y = x + 60, y - 60 end
+    local fromX, fromY, mine = pointer.x, pointer.y, sim
+    pointer:Show()
+    Tween(pointer, "go", .75, function(k)
+        k = EaseBoth(k)
+        pointer.x, pointer.y = fromX + (x - fromX) * k, fromY + (y - fromY) * k
+        pointer:ClearAllPoints()
+        pointer:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pointer.x, pointer.y)
+    end, function()
+        if sim ~= mine then return end
+        if not act then return end
+        Tween(pointer, "press", .5, function(k)
+            pointer.ring:SetSize(8 + 34 * EaseOut(k), 8 + 34 * EaseOut(k))
+            pointer.ring:SetAlpha(1 - k)
+        end)
+        act()
+    end)
+end
+
+function Ease.TourStep(mine, at)
+    if sim ~= mine then return end
+    local step = TOUR[at]
+    if not step then return EndPractice() end
+    -- Jumping to a new part starts it from a clean panel.
+    if mine.at and TOUR[mine.at][1] ~= step[1] then Tidy() end
+    mine.at, mine.turn = at, (mine.turn or 0) + 1
+    local turn = mine.turn
+    caption.title:SetText("Demo: " .. step[1])
+    caption.words:SetText(step[2])
+    caption.count:SetText(at .. " of " .. #TOUR)
+    caption:SetScale(db.scale)
+    caption:ClearAllPoints()
+    -- Above the panel, or below it when there's no room.
+    local top, room = case:GetTop(), UIParent:GetTop()
+    if top and room and top * db.scale + 154 * db.scale > room then
+        caption:SetPoint("TOP", case, "BOTTOM", 0, -30)
+    else
+        caption:SetPoint("BOTTOM", case, "TOP", 0, 42)
+    end
+    caption:Show()
+    local target = step[3] and step[3]()
+    if target then PointAt(target, step[4])
+    else
+        pointer:Hide()
+        if step[4] then step[4]() end
+    end
+    C_Timer.After(step[5], function()
+        if sim == mine and mine.turn == turn then Ease.TourStep(mine, at + 1) end
+    end)
+end
+
+function Ease.Tour(mine)
+    if not caption then BuildTour() end
+    Ease.TourStep(mine, 1)
+end
 end
 
 ---------------------------------------------------------------- keys
@@ -2204,10 +2789,12 @@ function Make.Equipped(slot)
         b.next.w, b.next.h, b.next.scale, b.next.dx, b.next.dy = n[1], n[2], 1, 0, 0
         Pose(b.next)
         b.next:ClearAllPoints()
-        local corner = T == STYLES.rogue and "BOTTOMRIGHT" or "TOPRIGHT"
-        b.next:SetPoint(corner, n[3], n[4])
+        local inner = T.fine and slot == BOTTOM
+        local corner = inner and "BOTTOMLEFT" or (T.fine or T == STYLES.rogue) and "BOTTOMRIGHT" or "TOPRIGHT"
+        b.next:SetPoint(corner, inner and -n[3] or n[3], n[4])
     end)
     Pixel.BuildFuse(b) -- PIXEL 1
+    Pixel.BuildFine(b)
     b:HookScript("PostClick", function(self, button, down)
         if down or BindingClick(self, button) then return end
         if button == "RightButton" then Describe(self, Worn(slot))
@@ -2274,7 +2861,8 @@ function Make.Equipped(slot)
     lock.art:SetSize(20, 20)
     Skin(function()
         lock:ClearAllPoints()
-        lock:SetPoint(T.slot.lock[1], T.slot.lock[2], T.slot.lock[3])
+        local mirror = T.fine and slot == BOTTOM
+        lock:SetPoint(mirror and T.slot.lock[1]:gsub("LEFT", "RIGHT") or T.slot.lock[1], mirror and -T.slot.lock[2] or T.slot.lock[2], T.slot.lock[3])
     end)
     lock:RegisterForClicks("AnyUp")
     lock:SetScript("OnClick", function() ToggleLock(slot) end)
@@ -2283,7 +2871,7 @@ function Make.Equipped(slot)
         Ease.Tip(self)
         GameTooltip:SetText(Locked(slot) and "Locked" or "Unlocked")
         Hint(GameTooltip, Locked(slot) and "Click: unlock, so this trinket can be swapped again"
-            or "Click: keep this trinket in this slot, no matter the ranking or pair")
+            or "Click: keep this trinket in this slot, no matter the ranking or profile")
         GameTooltip:Show()
     end)
     lock:SetScript("OnLeave", function() lock.art:SetSize(20, 20); GameTooltip:Hide() end)
@@ -2368,6 +2956,8 @@ local function SmallButton(parent, name, width, height, tone)
     b:RegisterForClicks("AnyUp")
     return b
 end
+
+Ease.SmallButton = SmallButton
 
 -- An on/off switch whose knob slides across.
 local function Switch(parent)
@@ -2461,7 +3051,25 @@ end
 function Make.Set(index)
     local b = SmallButton(main, "TrinketDeckSet" .. index, 98, 21)
     b.key = Text(b, 8, "label")
-    b.key:SetPoint("LEFT", b.label, "RIGHT", 4, 0)
+    b.key:SetPoint("LEFT", 5, 0)
+    -- The pencil: give this profile your own name.
+    local pen = CreateFrame("Button", nil, b)
+    b.pen = pen
+    pen:SetSize(16, 21)
+    pen:SetPoint("RIGHT", -1, 0)
+    pen.art = Art(pen, "ARTWORK", "F_pen")
+    pen.art:SetSize(9, 9)
+    pen.art:SetPoint("CENTER")
+    pen.art:SetAlpha(.45)
+    pen:SetScript("OnEnter", function(self)
+        self.art:SetAlpha(1)
+        Ease.Tip(self)
+        GameTooltip:SetText("Rename")
+        Hint(GameTooltip, index > 5 and "Click: type a new name. Leave it empty to remove this profile" or "Click: type a new name. Leave it empty to get the first one back")
+        GameTooltip:Show()
+    end)
+    pen:SetScript("OnLeave", function(self) self.art:SetAlpha(.45); GameTooltip:Hide() end)
+    pen:SetScript("OnClick", function() Ease.Rename(index) end)
     -- Shown under the pair you're wearing, in the style that has no buttons.
     b.under = Art(b, "ARTWORK", "white")
     b.under:SetHeight(2)
@@ -2474,11 +3082,11 @@ function Make.Set(index)
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", look[index][1], look[index][2])
         b.label:ClearAllPoints()
-        b.label:SetPoint(look.align, look.align == "LEFT" and 10 or 0, 0)
+        b.label:SetPoint("CENTER")
         for _, t in ipairs({ b.back, b.shine }) do
             if look.file then
                 t:SetTexture(ART .. look.file)
-                t:ClearTextureSlice()
+                if look.margin then Slice(t, look.margin) else t:ClearTextureSlice() end
                 t:ClearAllPoints()
                 t:SetPoint("TOPLEFT")
                 t:SetPoint("BOTTOMRIGHT", look.extra or 0, -(look.extra or 0))
@@ -2494,6 +3102,7 @@ function Make.Set(index)
     b.pair = index -- COMPASS 1
     b:SetScript("OnClick", function(self, button)
         if BindingClick(self, button) then return end
+        if not SET_NAMES[index] then return Ease.AddProfile() end
         if button == "LeftButton" then
             WearSet(index)
             Ease.Retip(self) -- COMPASS 3
@@ -2508,7 +3117,11 @@ function Make.Set(index)
         end
     end)
     Help(b, function(_, tip)
-        tip:SetText(SET_NAMES[index] .. " pair")
+        if not SET_NAMES[index] then
+            tip:SetText("Add a profile")
+            return Hint(tip, "Click: save the two trinkets you're wearing under a new name")
+        end
+        tip:SetText(SET_NAMES[index])
         local set = char.sets[index]
         if set then
             -- COMPASS 3: pictures, what's missing, and what a click does right now
@@ -2526,13 +3139,13 @@ function Make.Set(index)
             elseif Ease.PairOn(set) then
                 Hint(tip, "It's on.")
             else
-                Hint(tip, "Left-click: put both on (waits if you're in combat). Click again to go back")
+                Hint(tip, "Click: put both on (waits if you're in combat). Click again to go back")
             end
             Hint(tip, "Shift + right-click: save what you're wearing over it")
         else
             Hint(tip, "Right-click: save the two trinkets you're wearing now")
         end
-        Hint(tip, "Ctrl + right-click: rename") -- COMPASS 5
+        Hint(tip, "Pencil: rename") -- COMPASS 5
     end)
     setButtons[index] = b
 end
@@ -2546,9 +3159,10 @@ function Ease.FitPair(b)
     local state = (f:GetText() or "") .. "/" .. (key:GetText() or "") .. "/" .. db.style
     if b.fitState == state then return end
     b.fitState = state
-    local size, room = f.size, b.w - (T.sets.align == "LEFT" and 18 or 6)
+    -- The name stays centred, with the key on its left and the pencil on its right.
+    local size, room = f.size, b.w - 2 * math.max(15, keyed and key:GetUnboundedStringWidth() + 7 or 0)
     f:SetFont(f.file, size, f.flags)
-    while size > 7 and f:GetUnboundedStringWidth() + (keyed and key:GetUnboundedStringWidth() + 4 or 0) > room do
+    while size > 7 and f:GetUnboundedStringWidth() > room do
         size = size - 1
         f:SetFont(f.file, size, f.flags)
     end
@@ -2563,26 +3177,41 @@ function Ease.EndRename(keep)
         local name = (box:GetText() or ""):gsub("|", ""):gsub("^%s+", ""):gsub("%s+$", "")
         -- Very wide letters: only as many as fit on a button and in the settings.
         local f = setButtons[i].label
-        f:SetFont(f.file, f.size, f.flags)
+        f:SetFont(f.file, 8, f.flags)
         while name ~= "" do
             f:SetText(name)
-            if f:GetUnboundedStringWidth() <= 66 then break end
+            if f:GetUnboundedStringWidth() <= 50 then break end
             name = name:gsub("[%z\1-\127\194-\244][\128-\191]*$", "")
         end
         setButtons[i].fitState = nil
         char.names = char.names or {}
         char.names[i] = name ~= "" and name or nil
         SET_NAMES[i] = char.names[i] or Ease.PAIR_NAMES[i]
-        Say(name ~= "" and "Renamed to " .. name .. "." or "Back to its first name, " .. SET_NAMES[i] .. ".", TEAL)
+        if not SET_NAMES[i] then -- only an added one can go away
+            char.sets[i] = nil
+            if char.stealthSet == i then char.stealthSet = nil end
+            if char.afterSet == i then char.afterSet = nil end
+        end
+        Say(name ~= "" and "Renamed to " .. name .. "." or SET_NAMES[i] and "Back to its first name, " .. SET_NAMES[i] .. "." or "Profile removed.", TEAL)
         Click(true)
         RefreshOptions()
     end
     setButtons[i].label:Show()
     setButtons[i].key:Show()
+    setButtons[i].pen:Show()
     Refresh()
 end
-function Ease.Rename(index)
-    if InCombatLockdown() then return Say("Pairs can't be renamed in combat.", GOLD) end
+function Ease.AddProfile()
+    if InCombatLockdown() then return Say("Profiles can't be added in combat.", GOLD) end
+    char.names = char.names or {}
+    char.names[6], SET_NAMES[6] = "Profile 6", "Profile 6"
+    char.sets[6] = (Worn(TOP) or Worn(BOTTOM)) and { [TOP] = Worn(TOP), [BOTTOM] = Worn(BOTTOM) } or nil
+    Refresh()
+    Ease.Rename(6)
+end
+-- shown: only typing along in the demo, so your keyboard stays yours
+function Ease.Rename(index, shown)
+    if InCombatLockdown() then return Say("Profiles can't be renamed in combat.", GOLD) end
     Ease.EndRename(true)
     local box = Ease.box
     if not box then
@@ -2590,7 +3219,7 @@ function Ease.Rename(index)
         Ease.box = box
         box:Hide()
         box:SetAutoFocus(false)
-        box:SetMaxLetters(9)
+        box:SetMaxLetters(12)
         box.back = Art(box, "BACKGROUND", "white")
         box.back:SetAllPoints()
         box.under = Art(box, "ARTWORK", "white")
@@ -2617,10 +3246,12 @@ function Ease.Rename(index)
     box:SetText(SET_NAMES[index])
     b.label:Hide()
     b.key:Hide()
+    b.pen:Hide()
     box:Show()
+    GameTooltip:Hide()
+    if shown then return end
     box:SetFocus()
     box:HighlightText()
-    GameTooltip:Hide()
     Say("Type a name, then press Enter. Esc leaves it as it was.", GOLD)
 end
 
@@ -2644,7 +3275,7 @@ end
 
 function Make.Options()
     options = CreateFrame("Frame", "TrinketDeckOptions", UIParent)
-    options:SetSize(272, 250)
+    options:SetSize(302, 250)
     options:SetPoint("TOPLEFT", main, "TOPRIGHT", 6, 0)
     options:SetFrameStrata("DIALOG")
     options:SetClampedToScreen(true)
@@ -2656,11 +3287,11 @@ function Make.Options()
     title:SetPoint("LEFT", options, "TOPLEFT", 26, -25)
     title:SetText("Trinket Deck settings")
     options.rows = {}
-    -- The three looks, side by side.
+    -- The looks, three to a row. The first three suit anyone; then one for each class.
     options.styles = {}
     for i, key in ipairs(STYLE_ORDER) do
-        local b = SmallButton(options, "TrinketDeckStyle" .. i, 74, 24)
-        b:SetPoint("TOPLEFT", 22 + (i - 1) * 77, -45)
+        local b = SmallButton(options, "TrinketDeckStyle" .. i, 85, 24)
+        b:SetPoint("TOPLEFT", 22 + (i - 1) % 3 * 87.5, -45 - math.floor((i - 1) / 3) * 27)
         b.label:ClearAllPoints()
         b.label:SetPoint("CENTER")
         b.label:SetText(STYLES[key].name)
@@ -2668,21 +3299,23 @@ function Make.Options()
         b:SetScript("OnClick", function() Click(true); ApplyStyle(key) end)
         b:SetScript("OnEnter", function(self)
             Ease.Tip(self)
-            GameTooltip:SetText("Style: " .. STYLES[key].name)
-            GameTooltip:AddLine("Changes the look and the animations. Everything works the same.", .58, .93, .68, true)
+            GameTooltip:SetText("Theme: " .. STYLES[key].name)
+            if STYLES[key].class then GameTooltip:AddLine("Made for the " .. key:gsub("razor", "rogue") .. ". Any character can wear it.", 1, 1, 1, true) end
+            GameTooltip:AddLine("Changes the look and the animations. Everything works the same. Each of your characters keeps its own.", .58, .93, .68, true)
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         options.styles[i] = b
     end
-    local y = -76
+    local y = -49 - math.ceil(#STYLE_ORDER / 3) * 27
     -- With isOn, the row shows a switch. Without it, its value and an arrow.
     local row -- COMPASS 6: the row being clicked
     local function Row(name, value, help, onClick, isOn)
-        local b = SettingRow(options, 228, 24)
+        local b = SettingRow(options, 258, 24)
         b:SetPoint("TOPLEFT", 22, y)
         y = y - 27
         b.name:SetText(name)
+        b.title = name
         b.getLabel = function() return name .. ": " .. value() end
         if isOn then
             b.isOn = isOn
@@ -2715,10 +3348,10 @@ function Make.Options()
         table.insert(options.rows, b)
     end
     Row("When I stealth, wear", function() return SetName(char.stealthSet) end,
-        "Puts this pair on every time you go into stealth. After a Vanish it goes on once combat drops. A trinket you picked yourself always wins. Ranked swap pauses until you leave stealth.",
+        "Puts this profile on every time you go into stealth. After a Vanish it goes on once combat drops. A trinket you picked yourself always wins. Ranked swap pauses until you leave stealth.",
         function(back) char.stealthSet = Ease.StepSet(char.stealthSet, back) end)
     Row("After combat, wear", function() return SetName(char.afterSet) end,
-        "Puts this pair back on when a fight ends, so you're ready for the next one. Not used while Ranked is on.",
+        "Puts this profile on when a fight ends, so you're ready for the next one. Not used while Ranked is on.",
         function(back) char.afterSet = Ease.StepSet(char.afterSet, back) end)
     Row("Keep spares in", function()
         return (not char.bag and "Any bag" or char.bag == 0 and "Backpack" or "Bag " .. char.bag)
@@ -2771,11 +3404,12 @@ function Make.Options()
     -- Things to do, rather than things to set, are real buttons.
     y = y - 5
     local function Action(x, label, help, onClick)
-        local b = SmallButton(options, nil, 111, 26, "light")
+        local b = SmallButton(options, nil, 126, 26, "light")
         b:SetPoint("TOPLEFT", x, y)
         b.label:ClearAllPoints()
         b.label:SetPoint("CENTER")
         b.getLabel = label
+        b.title = label()
         b.action = true
         b:SetScript("OnClick", function() onClick(); Click(true); RefreshOptions(); Refresh() end)
         b:SetScript("OnEnter", function(self)
@@ -2788,10 +3422,10 @@ function Make.Options()
         table.insert(options.rows, b)
     end
     Action(22, function() return binding and "Done" or "Set keys" end,
-        "Click this, point at any trinket or pair, and press the key you want. Keys on spare trinkets put them in the top slot, and stay with that trinket if it moves. Click again or press Esc when you're done.",
+        "Click this, point at any trinket or profile, and press the key you want. Keys on spare trinkets put them in the top slot, and stay with that trinket if it moves. Click again or press Esc when you're done.",
         function() SetBinding(not binding) end)
-    Action(139, function() return sim and "Stop practice" or "Practice fight" end,
-        "Two pretend fights in 40 seconds, with sample trinkets added to yours. Click trinkets, pairs and Ranked to try them. Nothing real is swapped or used, and your lists come back as they were.",
+    Action(154, function() return sim and "Stop demo" or "Demo" end,
+        "A guided tour, about two and a half minutes: swapping, Ranked, profiles and every setting. It uses sample trinkets, and puts everything back afterwards.",
         function() SetPanelShown(true); StartPractice() end)
     y = y - 28
     CloseButton(options, function()
@@ -2854,7 +3488,7 @@ local function RowHelp(b, title, text)
 end
 
 function Make.RankRow(i)
-    local row = SmallButton(ranks, nil, 400, 24)
+    local row = SmallButton(ranks, nil, 418, 24)
     row:SetPoint("TOPLEFT", 22, -72 - (i - 1) * 26)
     row.index = i
     row.number = Text(row, 12, "bold")
@@ -2883,9 +3517,9 @@ function Make.RankRow(i)
         b:SetScript("OnClick", function(_, button) onClick(button); RanksChanged() end)
         return b
     end
-    row.up = Small("Up", 24, -58, function() Pixel.moved = char.rank[i]; MoveRank(i, i - 1) end) -- PIXEL 4
-    row.down = Small("Dn", 24, -32, function() Pixel.moved = char.rank[i]; MoveRank(i, i + 1) end) -- PIXEL 4
-    row.remove = Small("X", 24, -4, function() table.remove(char.rank, i) end)
+    row.up = Small("Up", 26, -56, function() Pixel.moved = char.rank[i]; MoveRank(i, i - 1) end) -- PIXEL 4
+    row.down = Small("Dn", 26, -28, function() Pixel.moved = char.rank[i]; MoveRank(i, i + 1) end) -- PIXEL 4
+    row.remove = Small("X", 22, -4, function() table.remove(char.rank, i) end)
     row.lock = Small("Lock", 40, -86, function()
         local id = char.rank[i]
         local slot = LockedSlot(id)
@@ -2963,7 +3597,7 @@ end
 
 function Make.Ranks()
     ranks = CreateFrame("Frame", "TrinketDeckRanks", UIParent)
-    ranks:SetSize(444, 200)
+    ranks:SetSize(462, 200)
     ranks:SetPoint("TOPLEFT", main, "TOPRIGHT", 6, 0)
     ranks:SetFrameStrata("DIALOG")
     ranks:SetClampedToScreen(true)
@@ -2977,10 +3611,10 @@ function Make.Ranks()
     title:SetText("Ranked Trinket Swap")
     local sub = Text(ranks, 11, "window")
     sub:SetPoint("TOPLEFT", 23, -42)
-    sub:SetText("Your best ready trinkets go on. Swaps wait for combat to end.")
+    sub:SetText("Your best ready trinkets go on when combat ends.")
     for i = 1, MAX_RANKS do Make.RankRow(i) end
     ranks.keepTitle = Text(ranks, 11, "window")
-    ranks.keepTitle:SetPoint("BOTTOM", ranks, "TOPLEFT", 270, -71) -- PIXEL 4: same place, but not tied to a row that moves
+    ranks.keepTitle:SetPoint("BOTTOM", ranks, "TOPLEFT", 288, -71) -- PIXEL 4: same place, but not tied to a row that moves
     ranks.keepTitle:SetText("Keep on")
     ranks.addTitle = Text(ranks, 11, "window")
     Skin(function()
@@ -2996,14 +3630,14 @@ function Make.Ranks()
     power:SetScript("OnClick", function() SetRanked(not char.ranked); Click(char.ranked); RefreshRanks() end)
     RowHelp(power, function() return "Ranked swap: " .. (char.ranked and "On" or "Off") end,
         "When you use a trinket, the next ready one goes on. The better one comes back when it's ready again. If they're all down, your highest ranked go on. Swaps wait for combat to drop.")
-    local where = SettingRow(ranks, 252, 30)
+    local where = SettingRow(ranks, 270, 30)
     ranks.where = where
     where:EnableMouse(false)
     where.name:SetText("Swaps in")
     ranks.picks = {}
     for i, choice in ipairs({ { "both", "Both" }, { TOP, "Top" }, { BOTTOM, "Bottom" } }) do
-        local b = SmallButton(where, nil, 56, 21, "light")
-        b:SetPoint("RIGHT", -6 - (3 - i) * 58, 0)
+        local b = SmallButton(where, nil, 62, 21, "light")
+        b:SetPoint("RIGHT", -6 - (3 - i) * 64, 0)
         b.label:ClearAllPoints()
         b.label:SetPoint("CENTER")
         b.label:SetText(choice[2])
@@ -3080,6 +3714,10 @@ RefreshRanks = function()
     ranks:SetHeight(-y + 56)
 end
 
+function Ease.OpenRanks()
+    if not ranks:IsShown() then Ease.ToggleRanks() else ranks:Hide() end
+end
+
 local function ToggleRanks()
     if options:IsShown() then
         if binding then SetBinding(false) end
@@ -3091,6 +3729,8 @@ local function ToggleRanks()
     RefreshRanks()
 end
 
+Ease.ToggleRanks = ToggleRanks
+
 local function ToggleOptions()
     if options:IsShown() and binding then SetBinding(false) end
     ranks:Hide()
@@ -3098,6 +3738,8 @@ local function ToggleOptions()
     options:SetShown(not options:IsShown())
     RefreshOptions()
 end
+
+Ease.ToggleOptions = ToggleOptions
 
 ApplyLayout = function()
     if InCombatLockdown() then layoutPending = true return end
@@ -3185,6 +3827,7 @@ end
 -- Puts on a style: colours, fonts, art and where everything sits.
 ApplyStyle = function(key)
     db.style = STYLES[key] and key or "rogue"
+    if char and not sim then char.style = db.style end
     if InCombatLockdown() then
         stylePending = true
         RefreshOptions()
@@ -3245,7 +3888,7 @@ ApplyStyle = function(key)
     if Moving() then
         for _, frame in ipairs({ bench, case }) do Tween(frame, "style", .25, function(k) frame:SetAlpha(EaseOut(k)) end) end
         for i, b in ipairs({ equipped[TOP], equipped[BOTTOM] }) do
-            Tween(b, "restyle", .15, function() end, function() MOVES[db.style].ready(b, b.h) end, i * .08)
+            Tween(b, "restyle", .15, function() end, function() T.moves.ready(b, b.h) end, i * .08)
         end
     end
 end
@@ -3261,7 +3904,7 @@ local function Idle(dt)
         if b.next:IsShown() then
             -- PIXEL 5: leave its size alone until it has finished arriving.
             if T == STYLES.float then b.next.dy = 2 + 2.5 * wave
-            elseif not b.next.arriving then b.next.scale = 1.03 + .05 * wave end
+            elseif not b.next.arriving and not T.fine then b.next.scale = 1.03 + .05 * wave end
             Pose(b.next)
             if T == STYLES.rogue and not b.gripped then b.lit:SetAlpha(.72 + .28 * wave) end
         end
@@ -3271,12 +3914,12 @@ local function Idle(dt)
     if T == STYLES.rogue and char.ranked then
         local k = clock % 1.9 / 1.9
         local fall = k < .6 and 0 or (k - .6) / .4
-        main.drop:SetPoint("CENTER", rankButton, "LEFT", 6, 1 - 9 * fall * fall)
+        main.drop:SetPoint("RIGHT", rankButton.label, "LEFT", -2, 1 - 9 * fall * fall)
         main.drop:SetAlpha(1 - fall)
     end
     if main.stripes:IsShown() then
         local shift = -clock * 1.6 % 1
-        main.stripes:SetTexCoord(shift, shift + 276 / 34, 0, 1)
+        main.stripes:SetTexCoord(shift, shift + 300 / 34, 0, 1)
     end
     if main.gear.turning then
         main.gear.angle = (main.gear.angle or 0) - 3 * dt -- PIXEL 5: same speed at any frame rate
@@ -3288,14 +3931,14 @@ function Make.Slabs()
     -- Strike's slanted header, with stripes that run while you fight, and the
     -- slabs its pockets sit on. One slab per row, each stepping left.
     main.bar = Art(case, "BORDER", "e_bar", 2)
-    main.bar:SetSize(279, 29)
+    main.bar:SetSize(303, 29)
     main.bar:SetPoint("TOPLEFT", 8, -4)
     main.bar:SetVertexColor(BLACK[1], BLACK[2], BLACK[3])
     Ease.grounds[main.bar] = false
     main.stripes = case:CreateTexture(nil, "ARTWORK")
     main.stripes:SetTexture(ART .. "e_stripes", "REPEAT", "REPEAT")
-    main.stripes:SetTexCoord(0, 276 / 34, 0, 1)
-    main.stripes:SetSize(276, 26)
+    main.stripes:SetTexCoord(0, 300 / 34, 0, 1)
+    main.stripes:SetSize(300, 26)
     main.stripes:SetPoint("TOPLEFT", main.bar, "TOPLEFT")
     local cut = case:CreateMaskTexture()
     cut:SetTexture(ART .. "e_barmask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
@@ -3305,7 +3948,7 @@ function Make.Slabs()
     main.slabs = {}
     for i = 1, MAX_SPOTS / COLS do
         local slab = Art(case, "BACKGROUND", "e_strip", i)
-        slab:SetSize(272, 48)
+        slab:SetSize(292, 48)
         slab:SetVertexColor(BLACK[1], BLACK[2], BLACK[3])
         slab:SetPoint("TOPLEFT", bench, "TOPLEFT", 13 - (i - 1) * 8.93, -2 - (i - 1) * 42)
         main.slabs[i] = slab
@@ -3333,9 +3976,6 @@ local function StartDriver()
         end
         for id, ends in pairs(coolEnds) do
             if now >= ends then Ready(id) end
-        end
-        if sim then
-            main.title:SetText((sim.fight and "Practice " or "Safe ") .. math.max(0, math.ceil(sim.ends - now)))
         end
         if status.untilTime > 0 and now > status.untilTime then
             status.untilTime = 0
@@ -3399,23 +4039,53 @@ function Make.All()
         gear.turning = db.motion
         Ease.Tip(self)
         GameTooltip:SetText("Settings")
-        Hint(GameTooltip, "Style, background, stealth swaps, keys, trinket bag, practice, size")
+        Hint(GameTooltip, "Style, background, stealth swaps, keys, trinket bag, size, demo")
         GameTooltip:Show()
     end)
     gear:SetScript("OnLeave", function() gear.turning = false; GameTooltip:Hide() end)
 
     rankButton = CreateFrame("Button", "TrinketDeckRanked", main)
     rankButton:RegisterForClicks("AnyUp")
-    rankButton.label = Text(rankButton, 11, "bold")
+    rankButton.label = Text(rankButton, 14, "bold")
+    rankButton.state = Text(rankButton, 11, "bold")
+    -- Under it: which trinket is next, and the way to the list.
+    local order = CreateFrame("Button", "TrinketDeckOrder", main)
+    main.order = order
+    order:SetSize(90, 26)
+    order:RegisterForClicks("AnyUp")
+    order.label = Text(order, 10)
+    order.pic = CreateFrame("Frame", nil, order)
+    order.pic:SetSize(20, 20)
+    order.pic:EnableMouse(false)
+    order.icon = order.pic:CreateTexture(nil, "ARTWORK")
+    order.icon:SetAllPoints()
+    order.icon:AddMaskTexture(Mask(order.pic, order.pic, "spot"))
+    order.rim = Art(order.pic, "OVERLAY")
+    order.rim:SetPoint("CENTER")
+    order.rim:SetSize(20 * (1 + BLEED * 2), 20 * (1 + BLEED * 2))
+    order:SetScript("OnClick", function() Ease.OpenRanks() end)
+    Help(order, function(_, tip)
+        tip:SetText("Set the order")
+        if order.id then tip:AddLine("Next: " .. ItemName(order.id), 1, 1, 1) end
+        Hint(tip, "Click: choose which trinkets Ranked wears, best first")
+    end)
+    Skin(function()
+        order:ClearAllPoints()
+        order:SetPoint("TOPLEFT", T.rank[1], T.rank[2] - T.rank[4])
+        order.rim:SetTexture(ART .. (T.spot.rim or T.spot.lit))
+        order.rim:SetVertexColor(unpack(T.spot.tint or { 1, 1, 1 }))
+        order.icon:SetTexCoord(.07, .93, .07 + (T.spot.crop or 0), .93 - (T.spot.crop or 0))
+        order.id = false
+    end)
     main.drop = Art(rankButton, "ARTWORK", "d_drop")
     main.drop:SetSize(15, 15)
-    main.drop:SetPoint("CENTER", rankButton, "LEFT", 6, 1)
+    main.drop:SetPoint("RIGHT", rankButton.label, "LEFT", -2, 1)
     Skin(function()
         main.drop:SetShown(T == STYLES.rogue)
         rankButton.label:ClearAllPoints()
-        if T == STYLES.rogue then rankButton.label:SetPoint("LEFT", 16, 0)
-        elseif T == STYLES.strike then rankButton.label:SetPoint("RIGHT", -2, 0)
-        else rankButton.label:SetPoint("CENTER") end
+        rankButton.label:SetPoint("CENTER", T == STYLES.rogue and 6 or 0, 9)
+        rankButton.state:ClearAllPoints()
+        rankButton.state:SetPoint("CENTER", 0, -10)
     end)
     rankButton:SetScript("OnClick", function(self, button)
         if BindingClick(self, button) then return end
@@ -3434,7 +4104,7 @@ function Make.All()
 
     Make.Equipped(TOP)
     Make.Equipped(BOTTOM)
-    for i = 1, #SET_NAMES do Make.Set(i) end
+    for i = 1, 6 do Make.Set(i) end
     for i = 1, MAX_SPOTS do Make.Spot(i) end
     status = Text(bench, 11)
     status:SetWordWrap(true)
@@ -3498,10 +4168,10 @@ local wasFight
 Refresh = function()
     if not main or not status or not ranks then return end
     local fight = InFight()
-    if not sim then main.title:SetText(fight and "In combat" or "Trinkets") end
+    main.title:SetText(fight and "In combat" or sim and "Demo" or "Trinkets")
     main.title:SetTextColor(unpack(fight and T.colors.fight or T.calm))
     if wasFight ~= fight then
-        if wasFight ~= nil then MOVES[db.style].fight(fight) end
+        if wasFight ~= nil then T.moves.fight(fight) end
         wasFight = fight
     end
     local strike, rogue = T == STYLES.strike, T == STYLES.rogue
@@ -3543,7 +4213,7 @@ Refresh = function()
                 n.arriving = true -- PIXEL 5
                 Tween(n, "arrive", .4, function(k)
                     if k == 1 then n.arriving = false end
-                    n.scale = strike and 1 or Spring(k)
+                    n.scale = strike and 1 or T.fine and .55 + .45 * EaseOut(k) or Spring(k)
                     n.dx = strike and 70 * (1 - EaseOut(k)) or 0
                     Pose(n)
                 end)
@@ -3553,10 +4223,10 @@ Refresh = function()
             local first = b.gripped == nil
             b.gripped = locked
             b.lock.art:SetTexture(ART .. (locked and "lockon" or "lockoff"))
-            if locked and not first then MOVES[db.style].lock(b) end
+            if locked and not first then T.moves.lock(b) end
         end
-        b.lock.art:SetAlpha(locked and 1 or .72)
-        b.lock.art:SetVertexColor(unpack(rogue and locked and GREEN or WHITE))
+        b.lock.art:SetAlpha(locked and 1 or T.fine and .5 or .72)
+        b.lock.art:SetVertexColor(unpack(rogue and locked and GREEN or T.fine and locked and T.slot.wait or WHITE))
     end
 
     local count = math.min(#order, MAX_SPOTS)
@@ -3584,30 +4254,47 @@ Refresh = function()
     bench:SetHeight(-T.bench.y + rows * T.bench.py + T.bench.tail)
     for i, slab in ipairs(main.slabs) do slab:SetShown(strike and i <= rows) end
 
-    rankButton.label:SetText(strike and (char.ranked and "Ranked on" or "Ranked off") or "Ranked")
-    rankButton.label:SetTextColor(unpack(char.ranked and (rogue and GREEN or strike and WHITE or TEAL) or GREY))
-    rankButton:SetAlpha(char.ranked and 1 or .7)
+    rankButton.label:SetText("Ranked")
+    rankButton.state:SetText(char.ranked and "On" or "Off")
+    rankButton.state:SetTextColor(unpack(char.ranked and (rogue and GREEN or strike and RED or T.fine and T.slot.wait or TEAL) or GREY))
+    -- The best one that's ready and not on yet.
+    local upNext
+    if char.ranked then
+        for _, id in ipairs(char.rank) do
+            if not upNext and Owned(id) and Worn(TOP) ~= id and Worn(BOTTOM) ~= id and select(2, CooldownOf(id)) <= EQUIP_LOCK then upNext = id end
+        end
+    end
+    if main.order.id ~= (upNext or nil) then
+        local o = main.order
+        o.id = upNext
+        o.label:SetText(upNext and "Next" or "Set order")
+        o.label:SetTextColor(unpack(GREY))
+        o.label:ClearAllPoints()
+        o.label:SetPoint("CENTER", upNext and -14 or 0, 0)
+        o.pic:SetShown(upNext ~= nil)
+        o.pic:ClearAllPoints()
+        o.pic:SetPoint("LEFT", o.label, "RIGHT", 6, 0)
+        if upNext then o.icon:SetTexture(ItemIcon(upNext)) end
+    end
+    rankButton.label:SetTextColor(unpack(char.ranked and IVORY or GREY))
+    rankButton:SetAlpha(char.ranked and 1 or .75)
     main.drop:SetVertexColor(unpack(char.ranked and GREEN or { .36, .38, .29 }))
     if not char.ranked or not db.motion then main.drop:SetAlpha(1) end
     RefreshRanks()
 
     for i, b in ipairs(setButtons) do
         local set = char.sets[i]
-        b.label:SetText(SET_NAMES[i])
+        b.label:SetText(SET_NAMES[i] or "Add profile")
         b.key:SetText(KeyLabel(b:GetName()))
+        b.pen.art:SetShown(SET_NAMES[i] ~= nil)
+        b.pen:EnableMouse(SET_NAMES[i] ~= nil)
         Ease.FitPair(b) -- COMPASS 5
-        -- The name makes room for its key, so the two stay centred together.
-        if T.sets.align == "CENTER" then
-            local wide = (b.key:GetText() or "") ~= "" and b.key:GetStringWidth() or 0
-            b.label:ClearAllPoints()
-            b.label:SetPoint("CENTER", wide and wide > 0 and -(wide + 4) / 2 or 0, 0)
-        end
         local on = set ~= nil
         for _, slot in ipairs({ TOP, BOTTOM }) do
             if set and set[slot] and Worn(slot) ~= set[slot] then on = false end
         end
         Tone(b, on and "on" or "normal")
-        b.label:SetAlpha(set and 1 or .55)
+        b.label:SetAlpha(set and 1 or .6)
         if b.bare and on ~= b.wasOn then
             local target = on and 40 or 0
             local from = b.width
@@ -3650,7 +4337,12 @@ function on.PLAYER_LOGIN()
     for key, value in pairs({ scale = 1, ground = 1, sound = true, motion = true, style = "rogue", locked = false, shown = true, angle = 3.6 }) do
         if db[key] == nil then db[key] = value end
     end
-    if not STYLES[db.style] then db.style = "rogue" end
+    -- Each character has its own theme, and starts on the one for its class.
+    if not char.style and UnitClass then
+        local _, class = UnitClass("player")
+        for key, look in pairs(STYLES) do if look.class == class then char.style = key end end
+    end
+    db.style = STYLES[char.style] and char.style or STYLES[db.style] and db.style or "rogue"
     db.pos = db.pos or { x = 0, y = -180 }
     char.order, char.sets, char.keys = char.order or {}, char.sets or {}, char.keys or {}
     char.rank = char.rank or {}
@@ -3685,7 +4377,7 @@ end
 function on.PLAYER_REGEN_DISABLED()
     -- Runs just before the game locks the panel, so tidy up now.
     StopMoving()
-    EndPractice("A real fight. Practice stopped.")
+    EndPractice("A real fight started, so the demo stopped.")
     if binding then SetBinding(false) end
     Ease.EndRename(true) -- COMPASS 5: so typing never gets in the way of a fight
     Refresh()
@@ -3746,14 +4438,15 @@ end
 
 -- HORIZON 6: a ready check is the last moment to fix your trinkets.
 function on.READY_CHECK()
-    EndPractice("Practice stopped for a ready check.")
+    EndPractice("The demo stopped for a ready check.")
     if InFight() or HasQueue() or RankPaused() then return end
     local text, button
-    local set = not char.ranked and char.sets[2]
+    local which = IsInRaid and IsInRaid() and char.sets[5] and 5 or 2
+    local set = not char.ranked and char.sets[which]
     for _, slot in ipairs({ TOP, BOTTOM }) do
         local id = set and set[slot]
         if id and Worn(slot) ~= id and not Locked(slot) and LockedSlot(id) ~= Other(slot) then
-            text, button = "Ready check: your " .. SET_NAMES[2] .. " pair isn't on.", setButtons[2]
+            text, button = "Ready check: your " .. SET_NAMES[which] .. " trinkets aren't on.", setButtons[which]
         end
     end
     for _, slot in ipairs({ TOP, BOTTOM }) do
@@ -3767,7 +4460,7 @@ function on.READY_CHECK()
     Say(text, GOLD)
     status.untilTime = GetTime() + 12
     for i = 0, 2 do -- the style's own "look here" move, three times
-        Tween(button, "ready" .. i, .1, function() end, function() MOVES[db.style].ready(button, button.slot and button.h or T.sets.w * .8) end, i * .7)
+        Tween(button, "ready" .. i, .1, function() end, function() T.moves.ready(button, button.slot and button.h or T.sets.w * .8) end, i * .7)
     end
 end
 
