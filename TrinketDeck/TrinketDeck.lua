@@ -836,6 +836,16 @@ local function Tone(b, tone)
 end
 
 -- The surface behind the settings, the ranked list and the rogue's main panel.
+-- How solid the backgrounds are. The two windows never go below 60%, because
+-- they're all words. Buttons, trinkets, stitching and fight stripes stay as they are.
+Ease.grounds = {}
+function Ease.Fade()
+    for ground, window in pairs(Ease.grounds) do
+        local solid = T == STYLES.float and 1 or db.ground
+        ground:SetAlpha(window and math.max(.6, solid) or solid)
+    end
+end
+
 local function Panel(frame, mainPanel)
     if not mainPanel then Boxes[frame] = 18 end
     local solid = Art(frame, "BACKGROUND")
@@ -847,6 +857,7 @@ local function Panel(frame, mainPanel)
     grain:SetVertTile(true)
     grain:SetPoint("TOPLEFT", 14, -4)
     grain:SetPoint("BOTTOMRIGHT", -14, 14)
+    Ease.grounds[solid], Ease.grounds[grain] = not mainPanel, not mainPanel
     frame.stitch = Art(frame, "BORDER", "d_stitch")
     Slice(frame.stitch, 44)
     frame.stitch:SetTextureSliceMode(Enum.UITextureSliceMode.Tiled)
@@ -2740,6 +2751,14 @@ function Make.Options()
             ApplyLayout()
             Ease.Pin(row, x * was, y * was)
         end)
+    Row("Background", function() return T == STYLES.float and "None" or math.floor(db.ground * 100 + .5) .. "%" end,
+        "How solid the panel's background is, from 100% down to 0%. Settings and the ranked list stop at 60%, so you can still read them. The No panel style has no background to fade.",
+        function(back)
+            if T == STYLES.float then return Say("No panel has no background to fade.") end
+            local at = math.floor(db.ground * 10 + .5) + (back and 1 or -1)
+            db.ground = (at < 0 and 10 or at > 10 and 0 or at) / 10
+            Ease.Fade()
+        end)
     Row("Lock panel in place", function() return db.locked and "On" or "Off" end,
         "Stops the panel being dragged by accident. To move it, turn this off and drag the title.",
         function() db.locked = not db.locked end, function() return db.locked end)
@@ -3181,6 +3200,7 @@ ApplyStyle = function(key)
         if _G[name]:SetFont(ART .. T.bold, size, "OUTLINE") == false then _G[name]:SetFont(STANDARD_TEXT_FONT, size - 2, "OUTLINE") end
     end
     for _, apply in ipairs(skins) do apply(T) end
+    Ease.Fade()
 
     main:SetSize(T.main[1], T.main[2])
     main:EnableMouse(T ~= STYLES.float)
@@ -3271,6 +3291,7 @@ function Make.Slabs()
     main.bar:SetSize(279, 29)
     main.bar:SetPoint("TOPLEFT", 8, -4)
     main.bar:SetVertexColor(BLACK[1], BLACK[2], BLACK[3])
+    Ease.grounds[main.bar] = false
     main.stripes = case:CreateTexture(nil, "ARTWORK")
     main.stripes:SetTexture(ART .. "e_stripes", "REPEAT", "REPEAT")
     main.stripes:SetTexCoord(0, 276 / 34, 0, 1)
@@ -3288,6 +3309,7 @@ function Make.Slabs()
         slab:SetVertexColor(BLACK[1], BLACK[2], BLACK[3])
         slab:SetPoint("TOPLEFT", bench, "TOPLEFT", 13 - (i - 1) * 8.93, -2 - (i - 1) * 42)
         main.slabs[i] = slab
+        Ease.grounds[slab] = false
     end
 end
 
@@ -3377,7 +3399,7 @@ function Make.All()
         gear.turning = db.motion
         Ease.Tip(self)
         GameTooltip:SetText("Settings")
-        Hint(GameTooltip, "Style, stealth swaps, keys, trinket bag, practice, size")
+        Hint(GameTooltip, "Style, background, stealth swaps, keys, trinket bag, practice, size")
         GameTooltip:Show()
     end)
     gear:SetScript("OnLeave", function() gear.turning = false; GameTooltip:Hide() end)
@@ -3625,7 +3647,7 @@ function on.PLAYER_LOGIN()
     TrinketDeckDB = TrinketDeckDB or {}
     TrinketDeckCharDB = TrinketDeckCharDB or {}
     db, char = TrinketDeckDB, TrinketDeckCharDB
-    for key, value in pairs({ scale = 1, sound = true, motion = true, style = "rogue", locked = false, shown = true, angle = 3.6 }) do
+    for key, value in pairs({ scale = 1, ground = 1, sound = true, motion = true, style = "rogue", locked = false, shown = true, angle = 3.6 }) do
         if db[key] == nil then db[key] = value end
     end
     if not STYLES[db.style] then db.style = "rogue" end
