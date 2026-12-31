@@ -116,7 +116,7 @@ local function GatherStep()
             local free, family = C_Container.GetContainerNumFreeSlots(char.bag)
             local list = C_Container.GetContainerFreeSlots(char.bag)
             if not free or free == 0 or (family and family ~= 0) or not list or #list == 0 then
-                Say("Your trinket bag is full, so I left the rest.", GOLD)
+                Say("Your trinket bag is full.", GOLD)
                 return false
             end
             C_Container.PickupContainerItem(home.bag, home.slot)
@@ -570,9 +570,9 @@ local STYLES = {
         slot = { w = 80, h = 80, x = { 50, 142 }, y = -8, mask = "c_mask", base = "c_base", rim = "c_rim", lit = "c_lit",
             wait = { 1, 1, 1 }, lock = { "BOTTOMLEFT", 2, 2 }, next = { 34, 34, 9, 9 } },
         spot = { w = 36, h = 36, mask = "c_mask", base = "c_base", rim = "c_rim", lit = "c_lit", wait = { 1, 1, 1 }, hover = 1.18 },
-        main = { 272, 142 }, bench = { x = 11, y = -4, px = 43, py = 43, lean = 0, tail = 24, foot = "CENTER", footY = 5 },
+        main = { 272, 142 }, bench = { x = 11, y = -4, px = 43, py = 43, lean = 0, tail = 40, foot = "CENTER", footY = 4 },
         title = { "TOP", -58, -120 }, rank = { 114, -118, 62, 20 }, gear = { 184, -119, 18 },
-        sets = { { 39, -96 }, { 105, -96 }, { 171, -96 }, w = 62, h = 20, align = "CENTER" },
+        sets = { { 6, -96 }, { 93, -96 }, { 180, -96 }, w = 86, h = 20, align = "CENTER" },
         button = { file = "c_btn", margin = 10 },
         row = { file = "c_btn", margin = 10, color = { .17, .15, .165 } },
         switch = { track = "c_pill", margin = 8, knob = "c_knob", w = 34, h = 16, kw = 18, kh = 18, on = { .3, .74, .45 }, off = { .36, .33, .35 }, knobOn = { 1, 1, 1 }, knobOff = { .86, .84, .85 } },
@@ -587,7 +587,7 @@ local STYLES = {
         slot = { w = 78, h = 78, x = { 18, 100 }, y = -40, mask = "d_mask", base = "d_base", rim = "d_rim", lit = "d_lit",
             wait = { .72, .96, .24 }, locked = { .93, .95, .86 }, lock = { "TOPLEFT", -1, 1 }, next = { 37, 37, 5, -4 }, wipe = "d_wipe" },
         spot = { w = 36, h = 36, mask = "dp_mask", base = "dp_base", rim = "dp_rim", lit = "dp_lit", wait = { .72, .96, .24 }, hover = 1.08, wipe = "d_wipe" },
-        main = { 284, 124 }, bench = { x = 21, y = -3, px = 41, py = 41, lean = 0, tail = 42, foot = "CENTER", footY = 20 },
+        main = { 284, 124 }, bench = { x = 21, y = -3, px = 41, py = 41, lean = 0, tail = 54, foot = "CENTER", footY = 2 },
         title = { "LEFT", 22, -18 }, rank = { 170, -16, 70, 20 }, gear = { 246, -17, 18 },
         sets = { { 186, -45 }, { 186, -70 }, { 186, -95 }, w = 80, h = 22, align = "LEFT", file = "d_arrow" },
         button = { file = "d_btn", margin = 9 },
@@ -604,7 +604,7 @@ local STYLES = {
         slot = { w = 86, h = 74, x = { 4, 88 }, y = -38, mask = "e_mask", base = "e_base", rim = "e_rim", lit = "e_lit", crop = .14,
             wait = { .93, .15, .25 }, locked = { 1, 1, 1 }, lock = { "TOPLEFT", 11, 3 }, next = { 40, 34, 9, 9, top = true }, wipe = "e_wipe", tag = true },
         spot = { w = 45, h = 36, mask = "e_mask", lit = "e_cell", wait = { 1, 1, 1 }, crop = .14, hover = 1.12, wipe = "e_wipe" },
-        main = { 288, 120 }, bench = { x = 24, y = -6, px = 41.5, py = 42, lean = 8.93, tail = 26, foot = "LEFT", footY = 6 },
+        main = { 288, 120 }, bench = { x = 24, y = -6, px = 41.5, py = 42, lean = 8.93, tail = 42, foot = "LEFT", footY = 7 },
         title = { "LEFT", 26, -8 }, rank = { 172, -4, 80, 24 }, gear = { 258, -5, 18 },
         sets = { { 186, -40 }, { 181, -66 }, { 176, -92 }, w = 94, h = 22, align = "CENTER", file = "e_pair", extra = 3 },
         button = { file = "e_btn", margin = 10, flat = true },
@@ -641,17 +641,25 @@ local function Mask(parent, region, kind)
     return mask
 end
 
+-- Every word this add-on writes, and every surface that has to hold its words.
+local Words, Boxes = {}, {}
+
 local function Text(parent, size, how)
     local f = parent:CreateFontString(nil, "OVERLAY")
+    f.on = parent
     Skin(function()
         local bold = how == "bold" or how == "label"
         local flags = (how == "label" or T.outline and how ~= "window") and "OUTLINE" or ""
-        if f:SetFont(ART .. (bold and T.bold or T.text), size + T.grow, flags) == false then
-            f:SetFont(STANDARD_TEXT_FONT, size, flags)
+        f.file, f.size, f.flags = ART .. (bold and T.bold or T.text), size + T.grow, flags
+        if f:SetFont(f.file, f.size, flags) == false then
+            f.file, f.size = STANDARD_TEXT_FONT, size
+            f:SetFont(f.file, f.size, flags)
         end
+        f.SetText, f.whole, f.seen = nil, nil, nil -- a new font means measuring again
     end)
     f:SetShadowOffset(1, -1)
     f:SetTextColor(1, 1, 1)
+    table.insert(Words, f)
     return f
 end
 
@@ -671,6 +679,7 @@ end
 
 -- The surface behind the settings, the ranked list and the rogue's main panel.
 local function Panel(frame, mainPanel)
+    if not mainPanel then Boxes[frame] = 18 end
     local solid = Art(frame, "BACKGROUND")
     solid:SetPoint("TOPLEFT")
     solid:SetPoint("BOTTOMRIGHT")
@@ -700,6 +709,111 @@ local function Panel(frame, mainPanel)
         frame.stitch:SetVertexColor(.56, .61, .44)
         band:SetShown(T == STYLES.strike and not mainPanel)
     end)
+end
+
+---------------------------------------------------------------- word watch
+
+-- No word sticks out of its box. The game draws letters in whole pixels, rounded
+-- up, so words come out wider than the font says and differ from screen to
+-- screen. So the game measures them here. One that doesn't fit is made to fit at
+-- once and written down in TrinketDeckDB.misfits. The same watch runs in every
+-- test, where it may never find one.
+
+local function Fine(...)
+    for i = 1, select("#", ...) do
+        local v = select(i, ...)
+        if issecretvalue and issecretvalue(v) or type(v) ~= "number" then return false end
+    end
+    return true
+end
+
+local function BoxOf(f)
+    local frame = f.on
+    while frame and frame ~= UIParent do
+        if Boxes[frame] then return frame end
+        frame = frame:GetParent()
+    end
+end
+
+local function NoteMisfit(words, over, what)
+    local version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("TrinketDeck", "Version") or "?"
+    if not db.misfits or db.misfitsOf ~= version then db.misfits, db.misfitsOf = {}, version end
+    local key = db.style .. ": " .. words
+    for _, m in ipairs(db.misfits) do
+        if m.key == key then m.times = m.times + 1 return end
+    end
+    if #db.misfits < 40 then
+        table.insert(db.misfits, { key = key, what = what, over = math.floor(over * 10 + .5) / 10, times = 1,
+            scale = math.floor(main:GetEffectiveScale() * 1000 + .5) / 1000 })
+    end
+end
+
+-- Smaller first, down to three quarters. If that isn't enough, fewer words.
+local function Squeeze(f, words, room)
+    local plain = f.SetText
+    local size, short = f.size, words
+    while size > f.size * .76 and f:GetUnboundedStringWidth() > room do
+        size = size - 1
+        f:SetFont(f.file, size, f.flags)
+    end
+    while short:find("%s") and f:GetUnboundedStringWidth() > room do
+        short = short:gsub("%s+%S*$", "")
+        plain(f, short .. "...")
+    end
+    f.whole = words
+    f.SetText = function(self, now)
+        if now == self.whole then return end
+        self.SetText, self.whole = nil, nil
+        self:SetFont(self.file, self.size, self.flags)
+        self:SetText(now)
+    end
+end
+
+local function Measure(f, words, box)
+    local left, right, l, r = f:GetLeft(), f:GetRight(), box:GetLeft(), box:GetRight()
+    local real, whole = f:GetStringWidth(), f:GetUnboundedStringWidth()
+    if not Fine(left, right, l, r, real, whole) then return end
+    local edge = type(Boxes[box]) == "function" and Boxes[box]() or Boxes[box]
+    if f.lines then
+        -- Wrapped words may use every line they have, less a little for the ragged end.
+        local room = (right - left) * f.lines * .9
+        if whole > room then
+            NoteMisfit(words, whole - room, "too long")
+            Squeeze(f, words, room)
+        end
+        return
+    end
+    if f.names then return end -- item names have a set width and end in dots by design
+    local side = f:GetJustifyH()
+    if real < right - left - .5 then
+        if side == "LEFT" then right = left + real
+        elseif side == "RIGHT" then left = right - real
+        else left, right = (left + right - real) / 2, (left + right + real) / 2 end
+    end
+    local over = math.max(right - (r - edge), l + edge - left)
+    if over > .5 then
+        NoteMisfit(words, over, "sticks out")
+        local point = tostring((f:GetPoint(1)))
+        local middle = (left + right) / 2
+        local room = point:find("LEFT") and r - edge - left or point:find("RIGHT") and right - l - edge
+            or 2 * math.min(middle - l - edge, r - edge - middle)
+        if room > 16 then Squeeze(f, words, room) end
+    end
+end
+
+local function WatchWords()
+    for _, f in ipairs(Words) do
+        local words = f:IsVisible() and f:GetText() or nil
+        if words == "" or words and issecretvalue and issecretvalue(words) then words = nil end
+        if words ~= f.seen then
+            f.seen = words
+            local box = words and BoxOf(f)
+            if box then
+                Measure(f, words, box)
+                f.seen = f:GetText()
+            end
+        end
+    end
 end
 
 ---------------------------------------------------------------- motion
@@ -959,7 +1073,7 @@ local MOVES = {
             if on then
                 Tween(main, "shout", .22, function(k)
                     main.title:ClearAllPoints()
-                    main.title:SetPoint("LEFT", main, "TOPLEFT", T.title[2] - 34 * (1 - EaseOut(k)), T.title[3] - 9)
+                    main.title:SetPoint("LEFT", main, "TOPLEFT", T.title[2] - 22 * (1 - EaseOut(k)), T.title[3] - 9)
                 end)
             end
         end,
@@ -1060,6 +1174,7 @@ end
 
 local function AddOpening(window)
     window:HookScript("OnShow", function()
+        if T then C_Timer.After(0, WatchWords) end
         Tween(window, "open", .18, function(k) window:SetAlpha(EaseOut(k)) end)
         if window.rows then Cascade(window.rows) end
     end)
@@ -1463,6 +1578,7 @@ end
 local function SmallButton(parent, name, width, height, tone)
     local b = CreateFrame("Button", name, parent)
     b:SetSize(width, height)
+    Boxes[b] = 3
     b.back = Art(b, "BACKGROUND")
     b.back:SetAllPoints()
     b.shine = Art(b, "HIGHLIGHT")
@@ -1526,6 +1642,7 @@ end
 local function SettingRow(parent, width, height)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(width, height)
+    Boxes[b] = 5
     b:RegisterForClicks("AnyUp")
     b.back = Art(b, "BACKGROUND")
     b.back:SetAllPoints()
@@ -1575,7 +1692,8 @@ end
 
 local function BuildSet(index)
     local b = SmallButton(main, "TrinketDeckSet" .. index, 98, 21)
-    b.key = Text(b, 9, "label")
+    b.key = Text(b, 8, "label")
+    b.key:SetPoint("LEFT", b.label, "RIGHT", 4, 0)
     -- Shown under the pair you're wearing, in the style that has no buttons.
     b.under = Art(b, "ARTWORK", "white")
     b.under:SetHeight(2)
@@ -1588,8 +1706,6 @@ local function BuildSet(index)
         b:SetPoint("TOPLEFT", look[index][1], look[index][2])
         b.label:ClearAllPoints()
         b.label:SetPoint(look.align, look.align == "LEFT" and 10 or 0, 0)
-        b.key:ClearAllPoints()
-        b.key:SetPoint("RIGHT", look.align == "LEFT" and -13 or -7, 0)
         for _, t in ipairs({ b.back, b.shine }) do
             if look.file then
                 t:SetTexture(ART .. look.file)
@@ -1838,6 +1954,7 @@ local function BuildRankRow(i)
     row.label:SetWidth(130)
     row.label:SetJustifyH("LEFT")
     row.label:SetWordWrap(false)
+    row.label.names = true
     row.state = Text(row, 11, "window")
     row.state:SetPoint("RIGHT", -184, 0)
     local function Small(text, width, right, onClick)
@@ -1935,7 +2052,7 @@ local function BuildRanks()
     title:SetText("Ranked Trinket Swap")
     local sub = Text(ranks, 11, "window")
     sub:SetPoint("TOPLEFT", 23, -42)
-    sub:SetText("Wears the highest trinkets that are ready. Swaps wait until you're out of combat.")
+    sub:SetText("Your best ready trinkets go on. Swaps wait for combat to end.")
     for i = 1, MAX_RANKS do BuildRankRow(i) end
     ranks.keepTitle = Text(ranks, 11, "window")
     ranks.keepTitle:SetPoint("BOTTOM", ranks.rows[1].keep, "TOP", 0, 4)
@@ -1994,7 +2111,7 @@ RefreshRanks = function()
             local slot = LockedSlot(id)
             row.lock.label:SetText(slot == TOP and "Top" or slot == BOTTOM and "Bot" or "Lock")
             Tone(row.lock, slot and "on" or "light")
-            row.keep.label:SetText(KeepTime(id) .. " sec")
+            row.keep.label:SetText(KeepTime(id) .. "s")
             row.keep.label:SetTextColor(unpack(char.keep[id] and GOLD or IVORY))
             local _, left = CooldownOf(id)
             local on = Worn(TOP) == id or Worn(BOTTOM) == id
@@ -2011,7 +2128,7 @@ RefreshRanks = function()
     local y = -72 - #char.rank * 26 - 4
     ranks.addTitle:ClearAllPoints()
     ranks.addTitle:SetPoint("TOPLEFT", 23, y)
-    ranks.addTitle:SetText(#char.rank == 0 and "Click your best trinket first, then the next best:" or "Click to add:")
+    ranks.addTitle:SetText(#char.rank == 0 and "Click your best trinket first, then the next:" or "Click to add:")
     y = y - 16
     local n = 0
     for _, id in ipairs(order) do
@@ -2192,8 +2309,9 @@ ApplyStyle = function(key)
     main.gear:ClearAllPoints()
     main.gear:SetPoint("TOPLEFT", T.gear[1], T.gear[2])
     status:ClearAllPoints()
-    status:SetPoint("BOTTOMLEFT", 20 - (T == STYLES.strike and 12 or 0), look.footY)
-    status:SetPoint("BOTTOMRIGHT", -20, look.footY)
+    local side = T == STYLES.strike and 8 or 22
+    status:SetPoint("TOPLEFT", bench, "BOTTOMLEFT", side, look.tail - look.footY)
+    status:SetPoint("TOPRIGHT", bench, "BOTTOMRIGHT", -side, look.tail - look.footY)
     status:SetJustifyH(look.foot)
     status.untilTime = 0
     Refresh()
@@ -2238,28 +2356,7 @@ local function Idle()
     end
 end
 
-local function Build()
-    CreateFont("TrinketDeckCountBig")
-    CreateFont("TrinketDeckCount")
-    T = STYLES[db.style]
-    main = CreateFrame("Frame", "TrinketDeckFrame", UIParent)
-    main:SetSize(T.main[1], T.main[2])
-    main:SetMovable(true)
-    main:SetClampedToScreen(true)
-
-    bench = CreateFrame("Frame", nil, main)
-    bench:SetPoint("TOPLEFT", main, "BOTTOMLEFT", 0, 0)
-    bench:SetPoint("TOPRIGHT", main, "BOTTOMRIGHT", 0, 0)
-    bench:SetHeight(80)
-    case = CreateFrame("Frame", nil, main)
-    case:SetPoint("TOPLEFT", main)
-    case:SetPoint("BOTTOMRIGHT", bench)
-    case:SetFrameLevel(main:GetFrameLevel())
-    Panel(case, true)
-    fx = CreateFrame("Frame", nil, main)
-    fx:SetAllPoints()
-    fx:SetFrameStrata("HIGH")
-
+local function BuildSlabs()
     -- Strike's slanted header, with stripes that run while you fight, and the
     -- slabs its pockets sit on. One slab per row, each stepping left.
     main.bar = Art(case, "BORDER", "e_bar", 2)
@@ -2284,6 +2381,61 @@ local function Build()
         slab:SetPoint("TOPLEFT", bench, "TOPLEFT", 13 - (i - 1) * 8.93, -2 - (i - 1) * 42)
         main.slabs[i] = slab
     end
+end
+
+local function StartDriver()
+    local elapsed = 0
+    driver = CreateFrame("Frame", nil, UIParent)
+    driver:SetScript("OnUpdate", function(_, dt)
+        if #tweens > 0 or #bits > 0 then Animate(dt) else clock = clock + dt end
+        if not main:IsVisible() then return end
+        if db.motion then Idle() end
+        elapsed = elapsed + dt
+        if elapsed < .2 then return end
+        elapsed = 0
+        WatchWords()
+        local now = GetTime()
+        if not db.motion then
+            for _, b in pairs(equipped) do DrawWipe(b) end
+            for _, b in ipairs(spots) do if b.coolStart and b.id then DrawWipe(b) end end
+        end
+        for id, ends in pairs(coolEnds) do
+            if now >= ends then Ready(id) end
+        end
+        if practiceUntil then
+            main.title:SetText("Practice " .. math.max(0, math.ceil(practiceUntil - now)))
+        end
+        if status.untilTime > 0 and now > status.untilTime then
+            status.untilTime = 0
+            Refresh()
+        end
+    end)
+end
+
+local function Build()
+    CreateFont("TrinketDeckCountBig")
+    CreateFont("TrinketDeckCount")
+    T = STYLES[db.style]
+    main = CreateFrame("Frame", "TrinketDeckFrame", UIParent)
+    main:SetSize(T.main[1], T.main[2])
+    main:SetMovable(true)
+    Boxes[main] = function() return T == STYLES.rogue and 15 or 0 end
+    main:SetClampedToScreen(true)
+
+    bench = CreateFrame("Frame", nil, main)
+    bench:SetPoint("TOPLEFT", main, "BOTTOMLEFT", 0, 0)
+    bench:SetPoint("TOPRIGHT", main, "BOTTOMRIGHT", 0, 0)
+    bench:SetHeight(80)
+    case = CreateFrame("Frame", nil, main)
+    case:SetPoint("TOPLEFT", main)
+    case:SetPoint("BOTTOMRIGHT", bench)
+    case:SetFrameLevel(main:GetFrameLevel())
+    Panel(case, true)
+    fx = CreateFrame("Frame", nil, main)
+    fx:SetAllPoints()
+    fx:SetFrameStrata("HIGH")
+
+    BuildSlabs()
 
     local grab = CreateFrame("Frame", nil, main)
     main.grab = grab
@@ -2353,7 +2505,10 @@ local function Build()
     for i = 1, #SET_NAMES do BuildSet(i) end
     for i = 1, MAX_SPOTS do BuildSpot(i) end
     status = Text(bench, 11)
-    status:SetWordWrap(false)
+    status:SetWordWrap(true)
+    status:SetMaxLines(2)
+    status:SetJustifyV("TOP")
+    status.lines = 2
     status.untilTime = 0
 
     keyCatcher = CreateFrame("Frame", nil, UIParent)
@@ -2373,31 +2528,7 @@ local function Build()
     main:SetShown(db.shown)
     ApplyStyle(db.style)
 
-    local elapsed = 0
-    driver = CreateFrame("Frame", nil, UIParent)
-    driver:SetScript("OnUpdate", function(_, dt)
-        if #tweens > 0 or #bits > 0 then Animate(dt) else clock = clock + dt end
-        if not main:IsVisible() then return end
-        if db.motion then Idle() end
-        elapsed = elapsed + dt
-        if elapsed < .2 then return end
-        elapsed = 0
-        local now = GetTime()
-        if not db.motion then
-            for _, b in pairs(equipped) do DrawWipe(b) end
-            for _, b in ipairs(spots) do if b.coolStart and b.id then DrawWipe(b) end end
-        end
-        for id, ends in pairs(coolEnds) do
-            if now >= ends then Ready(id) end
-        end
-        if practiceUntil then
-            main.title:SetText("Practice " .. math.max(0, math.ceil(practiceUntil - now)))
-        end
-        if status.untilTime > 0 and now > status.untilTime then
-            status.untilTime = 0
-            Refresh()
-        end
-    end)
+    StartDriver()
 end
 
 ---------------------------------------------------------------- refresh
@@ -2448,6 +2579,10 @@ Refresh = function()
         local held = char.ranked and hold[slot] and Managed(slot) and hold[slot].id == id
         local waiting = queue[slot]
         b.tag:SetText(not T.slot.tag and (held and "Held" or "") or locked and "Locked" or held and "Held" or slot == TOP and "Top" or "Bottom")
+        if not T.slot.tag then -- "Held" stands above the key, if there is one
+            b.tag:ClearAllPoints()
+            b.tag:SetPoint("BOTTOM", 0, KeyLabel(b:GetName()) ~= "" and 20 or 4)
+        end
         b.tagBar:SetShown(T.slot.tag or false)
         b.tagBar:SetVertexColor(unpack(locked and WHITE or BLACK))
         b.tag:SetTextColor(unpack(T.slot.tag and locked and BLACK or IVORY))
@@ -2511,6 +2646,12 @@ Refresh = function()
         local set = char.sets[i]
         b.label:SetText(SET_NAMES[i])
         b.key:SetText(KeyLabel(b:GetName()))
+        -- The name makes room for its key, so the two stay centred together.
+        if T.sets.align == "CENTER" then
+            local wide = b.key:GetText() ~= "" and b.key:GetStringWidth() or 0
+            b.label:ClearAllPoints()
+            b.label:SetPoint("CENTER", wide and wide > 0 and -(wide + 4) / 2 or 0, 0)
+        end
         local on = set ~= nil
         for _, slot in ipairs({ TOP, BOTTOM }) do
             if set and set[slot] and Worn(slot) ~= set[slot] then on = false end
@@ -2538,7 +2679,7 @@ Refresh = function()
             status:SetTextColor(unpack(GOLD))
         else
             local extra = next(bags) ~= nil
-            status:SetText(extra and "Left-click: top slot.  Right-click: bottom." or "No spare trinkets in your bags.")
+            status:SetText(extra and "Left-click: top.  Right-click: bottom." or "No spare trinkets in your bags.")
             status:SetTextColor(unpack(GREY))
         end
     end
