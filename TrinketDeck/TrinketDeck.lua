@@ -1,0 +1,1024 @@
+-- Trinket Deck: a trinket manager for World of Warcraft: Forever.
+-- Trinkets cannot be changed in combat. A pick made in combat waits, then goes
+-- on as soon as combat drops (Vanish, Feign Death, or the end of the fight).
+
+local TOP, BOTTOM = 13, 14
+local SLOT_NAME = { [TOP] = "top", [BOTTOM] = "bottom" }
+local MAX_SPOTS, COLS = 36, 6
+local SET_NAMES = { "Opener", "Fight", "Escape" }
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+local GLOW = "Interface\\Buttons\\UI-ActionButton-Border"
+local EMPTY = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Trinket"
+local GOLD, TEAL, GREY = { 1, .78, .25 }, { .3, .9, .8 }, { .62, .62, .68 }
+
+local db, char
+local queue = {}            -- [slot] = item id waiting to go on
+local queueIsAuto = false   -- true when a rule, not a click, filled the queue
+local tries, worker = 0, nil
+local gathering, gatherSteps = false, 0
+local practiceUntil
+local wasStealthed = false
+local bags, order = {}, {}  -- bags[id] = {bag, slot, link, icon, bound}
+local main, bench, options, status, minimapButton, keyCatcher
+local equipped, spots, setButtons = {}, {}, {}
+local hovered, binding = nil, false
+local layoutPending, keysPending, shownPending = false, false, false
+local Refresh, Process, ApplyLayout, ApplyKeys, RefreshOptions, StartWorker
+
+---------------------------------------------------------------- helpers
+
+local function Say(text, color)
+    if not status then return end
+    color = color or GREY
+    status:SetText(text)
+    status:SetTextColor(color[1], color[2], color[3])
+    status.untilTime = GetTime() + 5
+end
+
+local function Click(on)
+    if db.sound then
+        PlaySound(on and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
+    end
+end
+
+local function InFight()
+    return InCombatLockdown() or UnitAffectingCombat("player") or practiceUntil ~= nil
+end
+
+local function Worn(slot) return GetInventoryItemID("player", slot) end
+local function Other(slot) return slot == TOP and BOTTOM or TOP end
+
+local function ItemName(id)
+    return id and (C_Item.GetItemNameByID(id) or ("item " .. id)) or "nothing"
+end
+
+local function ItemIcon(id)
+    return id and select(5, C_Item.GetItemInfoInstant(id)) or EMPTY
+end
+
+local function IsTrinket(id)
+    return id and select(4, C_Item.GetItemInfoInstant(id)) == "INVTYPE_TRINKET"
+end
+
+local function Owned(id)
+    return id and (bags[id] or Worn(TOP) == id or Worn(BOTTOM) == id) and true or false
+end
+
+---------------------------------------------------------------- bags
+
+local function Scan()
+    wipe(bags)
+    local known = {}
+    for _, id in ipairs(char.order) do known[id] = true end
+    local function Learn(id)
+        if not known[id] then
+            known[id] = true
+            table.insert(char.order, id)
+        end
+    end
+    for _, slot in ipairs({ TOP, BOTTOM }) do
+        local id = Worn(slot)
+        if id then Learn(id) end
+    end
+    for bag = 0, 4 do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and IsTrinket(info.itemID) then
+                Learn(info.itemID)
+                bags[info.itemID] = { bag = bag, slot = slot, link = info.hyperlink,
+                    icon = info.iconFileID, bound = info.isBound, locked = info.isLocked }
+            end
+        end
+    end
+    wipe(order)
+    for _, id in ipairs(char.order) do
+        if Owned(id) then table.insert(order, id) end
+    end
+end
+
+-- Spare trinkets can all live in one bag. Moves one item per step.
+local function GatherStep()
+    if not char.bag then return false end
+    if GetCursorInfo() then return true end
+    gatherSteps = gatherSteps + 1
+    if gatherSteps > 40 then return false end
+    for _, home in pairs(bags) do
+        if home.bag ~= char.bag then
+            if home.locked then return true end
+            local free, family = C_Container.GetContainerNumFreeSlots(char.bag)
+            local list = C_Container.GetContainerFreeSlots(char.bag)
+            if not free or free == 0 or (family and family ~= 0) or not list or #list == 0 then
+                Say("Your trinket bag is full, so I left the rest.", GOLD)
+                return false
+            end
+            C_Container.PickupContainerItem(home.bag, home.slot)
+            C_Container.PickupContainerItem(char.bag, list[#list])
+            return true
+        end
+    end
+    return false
+end
+
+---------------------------------------------------------------- swapping
+
+local function HasQueue() return queue[TOP] ~= nil or queue[BOTTOM] ~= nil end
+
+local function FinishSlot(slot)
+    local id = queue[slot]
+    queue[slot] = nil
+    tries = 0
+    Say(ItemName(id) .. " is on (" .. SLOT_NAME[slot] .. ").", TEAL)
+    if equipped[slot] then equipped[slot].flash:Stop(); equipped[slot].flash:Play() end
+    if char.bag then gathering, gatherSteps = true, 0 end
+end
+
+Process = function()
+    for _, slot in ipairs({ TOP, BOTTOM }) do
+        if queue[slot] and Worn(slot) == queue[slot] then FinishSlot(slot) end
+    end
+    if not HasQueue() or InFight() or UnitIsDeadOrGhost("player") then return end
+
+    for _, slot in ipairs({ TOP, BOTTOM }) do
+        if queue[slot] and not Owned(queue[slot]) then
+            Say(ItemName(queue[slot]) .. " isn't in your bags.", GOLD)
+            queue[slot] = nil
+        end
+    end
+
+    -- Trading places between the two worn slots comes first and goes alone.
+    for _, slot in ipairs({ TOP, BOTTOM }) do
+        local id = queue[slot]
+        if id and not bags[id] then
+            if GetCursorInfo() or IsInventoryItemLocked(TOP) or IsInventoryItemLocked(BOTTOM) then return end
+            tries = tries + 1
+            PickupInventoryItem(Other(slot))
+            PickupInventoryItem(slot)
+            return
+        end
+    end
+    -- If one of these picks is about to be replaced, its bag spot changes, so
+    -- both can go in the same moment only because both start in the bags.
+    local sent = false
+    for _, slot in ipairs({ TOP, BOTTOM }) do
+        local home = queue[slot] and bags[queue[slot]]
+        if home and not home.locked and not IsInventoryItemLocked(slot) then
+            C_Item.EquipItemByName(home.link, slot)
+            home.locked = true
+            sent = true
+            if home.bound == false then
+                Say("Click Yes on the bind popup to finish.", GOLD)
+            end
+        end
+    end
+    if sent then tries = tries + 1 end
+end
+
+StartWorker = function()
+    if worker then return end
+    worker = C_Timer.NewTicker(0.25, function()
+        Scan()
+        if HasQueue() then
+            Process()
+            if tries >= 16 then
+                Say("The game wouldn't let me put that on.", GOLD)
+                wipe(queue)
+                tries = 0
+            end
+        elseif gathering then
+            gathering = GatherStep()
+        end
+        if (not HasQueue() or InFight()) and not gathering then
+            worker:Cancel()
+            worker = nil
+        end
+        Refresh()
+    end)
+end
+
+local function Go()
+    Scan()
+    Process()
+    if HasQueue() and not InFight() or gathering then StartWorker() end
+    Refresh()
+end
+
+local function WaitingText()
+    return practiceUntil and "Lined up. Goes on when practice ends." or "Lined up. Goes on when combat drops."
+end
+
+local function Pick(id, slot)
+    if not id then return end
+    if queueIsAuto then wipe(queue); queueIsAuto = false end
+    tries = 0
+    if queue[slot] == id or Worn(slot) == id then
+        if queue[slot] then Say("Swap cancelled."); Click(false) end
+        queue[slot] = nil
+        Refresh()
+        return
+    end
+    if queue[Other(slot)] == id then queue[Other(slot)] = nil end
+    queue[slot] = id
+    Click(true)
+    if InFight() then Say(WaitingText(), GOLD) end
+    Go()
+end
+
+local function WearSet(index, auto)
+    local set = char.sets[index]
+    if not set then
+        if not auto then
+            Say("Put on two trinkets, then right-click " .. SET_NAMES[index] .. " to save them.", GOLD)
+        end
+        return
+    end
+    if auto and HasQueue() and not queueIsAuto then return end -- your own pick wins
+    wipe(queue)
+    tries = 0
+    queueIsAuto = auto or false
+    Scan()
+    local missing
+    for _, slot in ipairs({ TOP, BOTTOM }) do
+        local id = set[slot]
+        if id and not Owned(id) then
+            missing = id
+        elseif id and Worn(slot) ~= id then
+            queue[slot] = id
+        end
+    end
+    if not auto then Click(true) end
+    if missing then
+        Say(ItemName(missing) .. " isn't in your bags.", GOLD)
+    elseif not HasQueue() then
+        if not auto then Say(SET_NAMES[index] .. " is already on.", TEAL) end
+    elseif InFight() then
+        Say(SET_NAMES[index] .. ": " .. WaitingText(), GOLD)
+    end
+    Go()
+end
+
+local function SaveSet(index)
+    char.sets[index] = { [TOP] = Worn(TOP), [BOTTOM] = Worn(BOTTOM) }
+    if not next(char.sets[index]) then
+        char.sets[index] = nil
+        Say("You aren't wearing any trinkets to save.", GOLD)
+    else
+        Say(SET_NAMES[index] .. " saved with what you're wearing.", TEAL)
+        Click(true)
+    end
+    Refresh()
+end
+
+local function LeftCombat()
+    if not HasQueue() then
+        if IsStealthed() and char.stealthSet then
+            WearSet(char.stealthSet, true)
+        elseif char.afterSet then
+            WearSet(char.afterSet, true)
+        end
+    end
+    Go()
+end
+
+local function StartPractice()
+    if InFight() then return Say("Already in a fight.") end
+    practiceUntil = GetTime() + 8
+    Say("Practice fight: pick a trinket now.", GOLD)
+    C_Timer.After(8, function()
+        practiceUntil = nil
+        Say("Practice over.")
+        if not InFight() then LeftCombat() end
+        Refresh()
+    end)
+    Refresh()
+end
+
+---------------------------------------------------------------- drawing
+
+local function Fill(parent, layer, r, g, b, a)
+    local t = parent:CreateTexture(nil, layer)
+    t:SetTexture(WHITE)
+    t:SetVertexColor(r, g, b, a)
+    return t
+end
+
+local function Panel(frame)
+    local edge = Fill(frame, "BACKGROUND", .32, .26, .14, .95)
+    edge:SetAllPoints()
+    local body = frame:CreateTexture(nil, "BORDER")
+    body:SetTexture(WHITE)
+    body:SetPoint("TOPLEFT", 1, -1)
+    body:SetPoint("BOTTOMRIGHT", -1, 1)
+    body:SetGradient("VERTICAL", CreateColor(.04, .04, .06, .95), CreateColor(.10, .10, .14, .95))
+end
+
+local function Text(parent, size, flags)
+    local f = parent:CreateFontString(nil, "OVERLAY")
+    f:SetFont(STANDARD_TEXT_FONT, size, flags or "")
+    f:SetShadowOffset(1, -1)
+    return f
+end
+
+local function KeyLabel(name)
+    for key, target in pairs(char.keys) do
+        if target == name then
+            return (key:gsub("SHIFT%-", "s"):gsub("CTRL%-", "c"):gsub("ALT%-", "a"):gsub("BUTTON", "M"):gsub("NUMPAD", "N"))
+        end
+    end
+    return ""
+end
+
+local function DressIcon(b, size)
+    b:SetSize(size, size)
+    b.edge = Fill(b, "BACKGROUND", 0, 0, 0, 1)
+    b.edge:SetAllPoints()
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetPoint("TOPLEFT", 2, -2)
+    b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+    b.icon:SetTexCoord(.07, .93, .07, .93)
+    local shine = b:CreateTexture(nil, "HIGHLIGHT")
+    shine:SetTexture(WHITE)
+    shine:SetVertexColor(1, 1, 1, .16)
+    shine:SetAllPoints(b.icon)
+    b.cooldown = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
+    b.cooldown:SetAllPoints(b.icon)
+    b.cooldown:EnableMouse(false)
+    -- Labels sit above the cooldown sweep.
+    b.over = CreateFrame("Frame", nil, b)
+    b.over:SetAllPoints()
+    b.over:SetFrameLevel(b.cooldown:GetFrameLevel() + 2)
+    b.over:EnableMouse(false)
+    b.key = Text(b.over, 10, "OUTLINE")
+    b.key:SetPoint("TOPRIGHT", -2, -2)
+    b.tag = Text(b.over, 9, "OUTLINE")
+    b.tag:SetPoint("BOTTOM", 0, 2)
+    b.glow = b.over:CreateTexture(nil, "OVERLAY")
+    b.glow:SetTexture(GLOW)
+    b.glow:SetBlendMode("ADD")
+    b.glow:SetPoint("CENTER")
+    b.glow:SetSize(size * 1.8, size * 1.8)
+    b.glow:SetAlpha(0)
+    b.pulse = b.glow:CreateAnimationGroup()
+    b.pulse:SetLooping("BOUNCE")
+    local p = b.pulse:CreateAnimation("Alpha")
+    p:SetFromAlpha(.25); p:SetToAlpha(1); p:SetDuration(.45)
+    b.white = b.over:CreateTexture(nil, "OVERLAY")
+    b.white:SetTexture(WHITE)
+    b.white:SetAllPoints(b.icon)
+    b.white:SetAlpha(0)
+    b.flash = b.white:CreateAnimationGroup()
+    local f = b.flash:CreateAnimation("Alpha")
+    f:SetFromAlpha(.9); f:SetToAlpha(0); f:SetDuration(.5); f:SetSmoothing("OUT")
+end
+
+local function Pulse(b, on, color)
+    if on then
+        b.glow:SetVertexColor(color[1], color[2], color[3])
+        if not b.pulse:IsPlaying() then b.pulse:Play() end
+    elseif b.pulse:IsPlaying() then
+        b.pulse:Stop()
+        b.glow:SetAlpha(0)
+    end
+end
+
+local function SetCooldown(b, start, duration)
+    -- The game may hide timings from add-ons in some fights; never touch those.
+    if issecretvalue and (issecretvalue(start) or issecretvalue(duration)) then return end
+    if start and duration and duration > 1.5 then
+        b.cooldown:SetCooldown(start, duration)
+    else
+        b.cooldown:Clear()
+    end
+end
+
+local function Help(b, build)
+    b:HookScript("OnEnter", function(self)
+        hovered = self
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if binding then
+            GameTooltip:SetText("Press a key for this button")
+            GameTooltip:AddLine("Right-click clears it. Esc finishes.", .3, .9, .8, true)
+        else
+            build(self, GameTooltip)
+        end
+        GameTooltip:Show()
+    end)
+    b:HookScript("OnLeave", function(self)
+        if hovered == self then hovered = nil end
+        GameTooltip:Hide()
+    end)
+end
+
+local function Hint(tip, text) tip:AddLine(text, .3, .9, .8, true) end
+
+---------------------------------------------------------------- keys
+
+local function BindKey(target, key)
+    for old, name in pairs(char.keys) do
+        if name == target:GetName() then char.keys[old] = nil end
+    end
+    if key then
+        local replaced = GetBindingAction(key)
+        char.keys[key] = target:GetName()
+        if replaced and replaced ~= "" then
+            Say(key .. " set. It replaces: " .. (GetBindingName(replaced) or replaced), GOLD)
+        else
+            Say(key .. " set.", TEAL)
+        end
+    else
+        Say("Key cleared.")
+    end
+    ApplyKeys()
+    Refresh()
+end
+
+ApplyKeys = function()
+    if InCombatLockdown() then keysPending = true return end
+    keysPending = false
+    ClearOverrideBindings(main)
+    for key, name in pairs(char.keys) do
+        if _G[name] then SetOverrideBindingClick(main, false, key, name, "LeftButton") end
+    end
+end
+
+local function WithModifiers(key)
+    if IsShiftKeyDown() then key = "SHIFT-" .. key end
+    if IsControlKeyDown() then key = "CTRL-" .. key end
+    if IsAltKeyDown() then key = "ALT-" .. key end
+    return key
+end
+
+local function SetBinding(on)
+    if on and InCombatLockdown() then return Say("Keys can't be changed in combat.", GOLD) end
+    binding = on
+    -- While choosing keys, the old ones are off so they can be pressed again.
+    if on then ClearOverrideBindings(main) else ApplyKeys() end
+    if not InCombatLockdown() then
+        for _, b in pairs(equipped) do b:SetAttribute("type1", not on and "macro" or nil) end
+    end
+    keyCatcher:SetShown(on)
+    Say(on and "Point at a button and press a key. Esc when done." or "Keys saved.", GOLD)
+    RefreshOptions()
+end
+
+-- True when the click was used for choosing keys, so it shouldn't do its normal job.
+local function BindingClick(self, button)
+    if not binding then return false end
+    if button == "RightButton" then
+        BindKey(self, nil)
+    elseif button ~= "LeftButton" then
+        BindKey(self, WithModifiers((button:gsub("MiddleButton", "BUTTON3"):gsub("^Button", "BUTTON"))))
+    end
+    return true
+end
+
+---------------------------------------------------------------- building
+
+local function BuildEquipped(slot, x)
+    local b = CreateFrame("Button", slot == TOP and "TrinketDeckTop" or "TrinketDeckBottom", main,
+        "SecureActionButtonTemplate")
+    DressIcon(b, 50)
+    b:SetPoint("TOPLEFT", x, -24)
+    b.slot = slot
+    b.empty = EMPTY
+    b:RegisterForClicks("AnyUp", "AnyDown")
+    b:SetAttribute("type1", "macro")
+    b:SetAttribute("macrotext1", "/use " .. slot)
+    b.next = b.over:CreateTexture(nil, "OVERLAY", nil, 2)
+    b.next:SetSize(24, 24)
+    b.next:SetPoint("BOTTOMRIGHT", 5, -5)
+    b.next:SetTexCoord(.07, .93, .07, .93)
+    b:HookScript("PostClick", function(self, button, down)
+        if down or BindingClick(self, button) then return end
+        if button == "RightButton" and queue[slot] then
+            queue[slot] = nil
+            Say("Swap cancelled.")
+            Click(false)
+            Refresh()
+        end
+    end)
+    Help(b, function(_, tip)
+        if not tip:SetInventoryItem("player", slot) then
+            tip:SetText("Empty " .. SLOT_NAME[slot] .. " trinket slot")
+        end
+        tip:AddLine(" ")
+        Hint(tip, "Left-click: use this trinket")
+        if queue[slot] then
+            Hint(tip, "Next up: " .. ItemName(queue[slot]))
+            Hint(tip, "Right-click: cancel that swap")
+        end
+    end)
+    equipped[slot] = b
+end
+
+local function SpotUnderMouse()
+    for _, b in ipairs(spots) do
+        if b:IsShown() and b:IsMouseOver() then return b end
+    end
+end
+
+local function BuildSpot(index)
+    local b = CreateFrame("Button", "TrinketDeckSpot" .. index, bench)
+    DressIcon(b, 34)
+    b:SetPoint("TOPLEFT", 8 + ((index - 1) % COLS) * 37, -6 - math.floor((index - 1) / COLS) * 37)
+    b:RegisterForClicks("AnyUp")
+    b:RegisterForDrag("LeftButton")
+    b:SetScript("OnClick", function(self, button)
+        if BindingClick(self, button) then return end
+        if button == "LeftButton" then Pick(self.id, TOP)
+        elseif button == "RightButton" then Pick(self.id, BOTTOM) end
+    end)
+    b:SetScript("OnDragStart", function(self) self:SetAlpha(.4) end)
+    b:SetScript("OnDragStop", function(self)
+        self:SetAlpha(1)
+        local target = SpotUnderMouse()
+        if not target or target == self then return end
+        local from, to
+        for i, id in ipairs(char.order) do
+            if id == self.id then from = i elseif id == target.id then to = i end
+        end
+        if from and to then
+            char.order[from], char.order[to] = char.order[to], char.order[from]
+            Scan()
+            Refresh()
+        end
+    end)
+    Help(b, function(self, tip)
+        local home = bags[self.id]
+        if home then
+            tip:SetBagItem(home.bag, home.slot)
+        else
+            tip:SetInventoryItem("player", Worn(TOP) == self.id and TOP or BOTTOM)
+        end
+        tip:AddLine(" ")
+        Hint(tip, "Left-click: goes in the TOP slot, replacing " .. ItemName(Worn(TOP)))
+        Hint(tip, "Right-click: goes in the BOTTOM slot, replacing " .. ItemName(Worn(BOTTOM)))
+        Hint(tip, "Drag onto another trinket to trade places")
+        if InFight() then tip:AddLine("You're in combat, so it waits until combat drops.", 1, .78, .25, true) end
+    end)
+    b:Hide()
+    spots[index] = b
+end
+
+local function SmallButton(parent, name, width, height)
+    local b = CreateFrame("Button", name, parent)
+    b:SetSize(width, height)
+    b.back = Fill(b, "BACKGROUND", .2, .19, .24, 1)
+    b.back:SetAllPoints()
+    local hi = b:CreateTexture(nil, "HIGHLIGHT")
+    hi:SetTexture(WHITE)
+    hi:SetVertexColor(1, .78, .25, .22)
+    hi:SetAllPoints()
+    b.label = Text(b, 11)
+    b.label:SetPoint("LEFT", 6, 0)
+    b.label:SetTextColor(.95, .93, .88)
+    b:RegisterForClicks("AnyUp")
+    return b
+end
+
+local function BuildSet(index)
+    local b = SmallButton(main, "TrinketDeckSet" .. index, 106, 16)
+    b:SetPoint("TOPLEFT", 122, -24 - (index - 1) * 17)
+    b.minis = {}
+    for i = 1, 2 do
+        local t = b:CreateTexture(nil, "ARTWORK")
+        t:SetSize(14, 14)
+        t:SetPoint("RIGHT", -1 - (2 - i) * 15, 0)
+        t:SetTexCoord(.07, .93, .07, .93)
+        b.minis[i] = t
+    end
+    b.key = Text(b, 9, "OUTLINE")
+    b.key:SetPoint("RIGHT", -34, 0)
+    b:SetScript("OnClick", function(self, button)
+        if BindingClick(self, button) then return end
+        if button == "LeftButton" then
+            WearSet(index)
+        elseif button == "RightButton" then
+            if char.sets[index] and not IsShiftKeyDown() then
+                Say("Hold Shift and right-click to save over " .. SET_NAMES[index] .. ".", GOLD)
+            else
+                SaveSet(index)
+            end
+        end
+    end)
+    Help(b, function(_, tip)
+        tip:SetText(SET_NAMES[index] .. " pair")
+        local set = char.sets[index]
+        if set then
+            tip:AddLine("Top: " .. ItemName(set[TOP]), 1, 1, 1)
+            tip:AddLine("Bottom: " .. ItemName(set[BOTTOM]), 1, 1, 1)
+            Hint(tip, "Left-click: put both on (waits if you're in combat)")
+            Hint(tip, "Shift + right-click: save what you're wearing over it")
+        else
+            Hint(tip, "Right-click: save the two trinkets you're wearing now")
+        end
+    end)
+    setButtons[index] = b
+end
+
+local function SetName(index) return index and SET_NAMES[index] or "Off" end
+local function NextSet(index)
+    index = (index or 0) + 1
+    return SET_NAMES[index] and index or nil
+end
+
+local function BuildOptions()
+    options = CreateFrame("Frame", "TrinketDeckOptions", UIParent)
+    options:SetSize(236, 250)
+    options:SetPoint("TOPLEFT", main, "TOPRIGHT", 6, 0)
+    options:SetFrameStrata("DIALOG")
+    options:SetClampedToScreen(true)
+    options:EnableMouse(true)
+    Panel(options)
+    options:Hide()
+    local title = Text(options, 12)
+    title:SetPoint("TOPLEFT", 10, -9)
+    title:SetText("Trinket Deck settings")
+    title:SetTextColor(unpack(GOLD))
+    options.rows = {}
+    local y = -30
+    local function Row(label, help, onClick)
+        local b = SmallButton(options, nil, 216, 20)
+        b:SetPoint("TOPLEFT", 10, y)
+        y = y - 23
+        b.getLabel = label
+        b:SetScript("OnClick", function() onClick(); Click(true); RefreshOptions(); Refresh() end)
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(label())
+            GameTooltip:AddLine(help, .3, .9, .8, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        table.insert(options.rows, b)
+    end
+    Row(function() return "When I stealth, wear: " .. SetName(char.stealthSet) end,
+        "Puts this pair on every time you go into stealth. After a Vanish it goes on once combat drops. A trinket you picked yourself always wins.",
+        function() char.stealthSet = NextSet(char.stealthSet) end)
+    Row(function() return "After combat, wear: " .. SetName(char.afterSet) end,
+        "Puts this pair back on when a fight ends, so you're ready for the next one.",
+        function() char.afterSet = NextSet(char.afterSet) end)
+    Row(function()
+        return "Keep spares in: " .. (not char.bag and "Any bag" or char.bag == 0 and "Backpack" or "Bag " .. char.bag)
+    end, "Moves your spare trinkets into one bag, and returns them there after each swap. Bag 1 is the one next to your backpack.",
+        function()
+            repeat
+                char.bag = (char.bag or -1) + 1
+                if char.bag > 4 then char.bag = nil end
+                local slots = char.bag and C_Container.GetContainerNumSlots(char.bag) or 1
+                local _, family = C_Container.GetContainerNumFreeSlots(char.bag or 0)
+                local usable = not char.bag or (slots > 0 and (family or 0) == 0)
+            until usable
+            -- Wait a moment so clicking past a bag doesn't start moving things into it.
+            local chosen = char.bag
+            gathering = false
+            if chosen then
+                C_Timer.After(2, function()
+                    if char.bag == chosen then gathering, gatherSteps = true, 0; StartWorker() end
+                end)
+            end
+        end)
+    Row(function() return binding and "Finish setting keys" or "Set keys" end,
+        "Click this, point at any trinket or pair, and press the key you want. Keys on spare trinkets put them in the top slot.",
+        function() SetBinding(not binding) end)
+    Row(function() return "Practice fight (8 seconds)" end,
+        "Acts as if you're in combat for 8 seconds, so you can try lining up swaps somewhere safe.",
+        StartPractice)
+    Row(function() return "Size: " .. math.floor(db.scale * 100 + .5) .. "%" end,
+        "Makes the whole panel bigger. Goes back to small after 150%.",
+        function() db.scale = db.scale >= 1.45 and .8 or db.scale + .1; ApplyLayout() end)
+    Row(function() return "Panel: " .. (db.locked and "Locked" or "Can be moved") end,
+        "Lock the panel so it can't be dragged by accident. To move it, drag the title bar.",
+        function() db.locked = not db.locked end)
+    Row(function() return "Sounds: " .. (db.sound and "On" or "Off") end,
+        "Small click sounds when you line up or cancel a swap.",
+        function() db.sound = not db.sound end)
+    Row(function() return "Close" end, "Close these settings.",
+        function()
+            if binding then SetBinding(false) end
+            options:Hide()
+        end)
+end
+
+RefreshOptions = function()
+    if not options then return end
+    for _, b in ipairs(options.rows) do b.label:SetText(b.getLabel()) end
+end
+
+local function ToggleOptions()
+    if options:IsShown() and binding then SetBinding(false) end
+    options:SetShown(not options:IsShown())
+    RefreshOptions()
+end
+
+ApplyLayout = function()
+    if InCombatLockdown() then layoutPending = true return end
+    layoutPending = false
+    main:SetScale(db.scale)
+    options:SetScale(db.scale)
+    main:ClearAllPoints()
+    local p = db.pos
+    -- Saved in screen units, so changing the size keeps the corner in place.
+    main:SetPoint("CENTER", UIParent, "CENTER", p.x / db.scale, p.y / db.scale)
+end
+
+local function SetPanelShown(on)
+    db.shown = on
+    if InCombatLockdown() then
+        shownPending = true
+        Say("The panel can only hide or show out of combat.", GOLD)
+        return
+    end
+    shownPending = false
+    main:SetShown(on)
+    if not on then
+        if binding then SetBinding(false) end
+        options:Hide()
+    end
+end
+
+local function StopMoving()
+    if not main.moving then return end
+    main.moving = false
+    main:StopMovingOrSizing()
+    local x, y = main:GetCenter()
+    local ux, uy = UIParent:GetCenter()
+    db.pos = { x = x * db.scale - ux, y = y * db.scale - uy }
+    ApplyLayout()
+end
+
+local function BuildMinimap()
+    local b = CreateFrame("Button", "TrinketDeckMinimapButton", Minimap)
+    minimapButton = b
+    b:SetSize(31, 31)
+    b:SetFrameStrata("MEDIUM")
+    b:SetFrameLevel(8)
+    local icon = b:CreateTexture(nil, "BACKGROUND")
+    icon:SetTexture("Interface\\Icons\\INV_Misc_Bag_10")
+    icon:SetSize(20, 20)
+    icon:SetPoint("CENTER", 0, 1)
+    icon:SetTexCoord(.08, .92, .08, .92)
+    local ring = b:CreateTexture(nil, "OVERLAY")
+    ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+    ring:SetSize(53, 53)
+    ring:SetPoint("TOPLEFT")
+    local function Place()
+        local r = Minimap:GetWidth() / 2 + 6
+        b:ClearAllPoints()
+        b:SetPoint("CENTER", Minimap, "CENTER", math.cos(db.angle) * r, math.sin(db.angle) * r)
+    end
+    Place()
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:RegisterForDrag("LeftButton")
+    b:SetScript("OnDragStart", function(self)
+        self:SetScript("OnUpdate", function()
+            local mx, my = Minimap:GetCenter()
+            local cx, cy = GetCursorPosition()
+            local s = Minimap:GetEffectiveScale()
+            db.angle = math.atan2(cy / s - my, cx / s - mx)
+            Place()
+        end)
+    end)
+    b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+    b:SetScript("OnClick", function(_, button)
+        if button == "RightButton" then ToggleOptions() else SetPanelShown(not db.shown) end
+    end)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:SetText("Trinket Deck")
+        Hint(GameTooltip, "Left-click: show or hide the panel")
+        Hint(GameTooltip, "Right-click: settings")
+        Hint(GameTooltip, "Drag: move this button")
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+local function Build()
+    main = CreateFrame("Frame", "TrinketDeckFrame", UIParent)
+    main:SetSize(236, 80)
+    main:SetMovable(true)
+    main:SetClampedToScreen(true)
+    main:EnableMouse(true)
+    Panel(main)
+
+    local bar = CreateFrame("Frame", nil, main)
+    bar:SetPoint("TOPLEFT")
+    bar:SetPoint("TOPRIGHT", -70, 0)
+    bar:SetHeight(20)
+    bar:EnableMouse(true)
+    bar:RegisterForDrag("LeftButton")
+    bar:SetScript("OnDragStart", function()
+        if db.locked then return Say("The panel is locked. Unlock it in settings.") end
+        if InCombatLockdown() then return Say("The panel can't move in combat.") end
+        main.moving = true
+        main:StartMoving()
+    end)
+    bar:SetScript("OnDragStop", StopMoving)
+    main.title = Text(bar, 11)
+    main.title:SetPoint("LEFT", 9, 0)
+
+    local gear = SmallButton(main, nil, 58, 16)
+    gear:SetPoint("TOPRIGHT", -8, -4)
+    gear.label:SetText("Settings")
+    gear:SetScript("OnClick", ToggleOptions)
+    gear:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Settings")
+        Hint(GameTooltip, "Stealth swaps, keys, trinket bag, practice, size")
+        GameTooltip:Show()
+    end)
+    gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    BuildEquipped(TOP, 8)
+    BuildEquipped(BOTTOM, 64)
+    for i = 1, #SET_NAMES do BuildSet(i) end
+
+    bench = CreateFrame("Frame", nil, main)
+    bench:SetPoint("TOPLEFT", main, "BOTTOMLEFT", 0, 1)
+    bench:SetSize(236, 60)
+    bench:EnableMouse(true)
+    Panel(bench)
+    for i = 1, MAX_SPOTS do BuildSpot(i) end
+    status = Text(bench, 10)
+    status:SetPoint("BOTTOMLEFT", 8, 6)
+    status:SetPoint("BOTTOMRIGHT", -8, 6)
+    status:SetJustifyH("LEFT")
+    status:SetWordWrap(false)
+    status.untilTime = 0
+
+    keyCatcher = CreateFrame("Frame", nil, UIParent)
+    keyCatcher:SetFrameStrata("DIALOG")
+    keyCatcher:EnableKeyboard(true)
+    keyCatcher:Hide()
+    keyCatcher:SetScript("OnKeyDown", function(_, key)
+        if key == "ESCAPE" then return SetBinding(false) end
+        if key:find("SHIFT") or key:find("CTRL") or key:find("ALT") or key == "UNKNOWN" then return end
+        if hovered and hovered:GetName() then BindKey(hovered, WithModifiers(key)) end
+    end)
+
+    BuildOptions()
+    BuildMinimap()
+    ApplyLayout()
+    main:SetShown(db.shown)
+
+    local elapsed = 0
+    main:SetScript("OnUpdate", function(_, dt)
+        elapsed = elapsed + dt
+        if elapsed < .2 then return end
+        elapsed = 0
+        if practiceUntil then
+            main.title:SetText("PRACTICE " .. math.max(0, math.ceil(practiceUntil - GetTime())))
+        end
+        if status.untilTime > 0 and GetTime() > status.untilTime then
+            status.untilTime = 0
+            Refresh()
+        end
+    end)
+end
+
+---------------------------------------------------------------- refresh
+
+local function RefreshCooldowns()
+    for slot, b in pairs(equipped) do
+        SetCooldown(b, GetInventoryItemCooldown("player", slot))
+    end
+    for _, b in ipairs(spots) do
+        if b.id then
+            local home = bags[b.id]
+            if home then
+                SetCooldown(b, C_Container.GetContainerItemCooldown(home.bag, home.slot))
+            else
+                SetCooldown(b, GetInventoryItemCooldown("player", Worn(TOP) == b.id and TOP or BOTTOM))
+            end
+        end
+    end
+end
+
+Refresh = function()
+    if not main then return end
+    local fight = InFight()
+    if not practiceUntil then main.title:SetText(fight and "IN COMBAT" or "TRINKETS") end
+    if fight then main.title:SetTextColor(1, .4, .32) else main.title:SetTextColor(unpack(GOLD)) end
+
+    for slot, b in pairs(equipped) do
+        local id = Worn(slot)
+        b.icon:SetTexture(ItemIcon(id))
+        b.key:SetText(KeyLabel(b:GetName()))
+        b.tag:SetText(slot == TOP and "TOP" or "BOTTOM")
+        local waiting = queue[slot]
+        b.next:SetShown(waiting ~= nil)
+        if waiting then b.next:SetTexture(ItemIcon(waiting)) end
+        b.edge:SetVertexColor(unpack(waiting and GOLD or { .45, .42, .36 }))
+        Pulse(b, waiting ~= nil, GOLD)
+    end
+
+    local count = math.min(#order, MAX_SPOTS)
+    for i, b in ipairs(spots) do
+        local id = i <= count and order[i] or nil
+        b.id = id
+        b:SetShown(id ~= nil)
+        if id then
+            local worn = Worn(TOP) == id and TOP or Worn(BOTTOM) == id and BOTTOM
+            local waiting = queue[TOP] == id and TOP or queue[BOTTOM] == id and BOTTOM
+            b.icon:SetTexture(ItemIcon(id))
+            b.icon:SetDesaturated(worn and not bags[id] or false)
+            b.icon:SetAlpha(worn and not bags[id] and .45 or 1)
+            b.key:SetText(KeyLabel(b:GetName()))
+            local mark = waiting or worn
+            b.tag:SetText(mark == TOP and "TOP" or mark == BOTTOM and "BOT" or "")
+            b.tag:SetTextColor(unpack(waiting and GOLD or GREY))
+            b.edge:SetVertexColor(unpack(waiting and GOLD or { .25, .25, .3 }))
+            Pulse(b, waiting and true or false, GOLD)
+        else
+            Pulse(b, false)
+        end
+    end
+    bench:SetHeight(math.max(1, math.ceil(count / COLS)) * 37 + 28)
+
+    for i, b in ipairs(setButtons) do
+        local set = char.sets[i]
+        b.label:SetText(SET_NAMES[i])
+        b.label:SetAlpha(set and 1 or .5)
+        b.key:SetText(KeyLabel(b:GetName()))
+        local on = set ~= nil
+        for n, slot in ipairs({ TOP, BOTTOM }) do
+            b.minis[n]:SetShown(set ~= nil and set[slot] ~= nil)
+            if set and set[slot] then b.minis[n]:SetTexture(ItemIcon(set[slot])) end
+            if set and set[slot] and Worn(slot) ~= set[slot] then on = false end
+        end
+        if on then b.back:SetVertexColor(.12, .36, .33) else b.back:SetVertexColor(.2, .19, .24) end
+    end
+
+    if status.untilTime == 0 then
+        if HasQueue() and fight then
+            status:SetText(WaitingText())
+            status:SetTextColor(unpack(GOLD))
+        else
+            local spare = next(bags) ~= nil
+            status:SetText(spare and "Left-click: top slot.  Right-click: bottom." or "No spare trinkets in your bags.")
+            status:SetTextColor(unpack(GREY))
+        end
+    end
+    RefreshCooldowns()
+end
+
+---------------------------------------------------------------- events
+
+local events = CreateFrame("Frame")
+local on = {}
+
+function on.PLAYER_LOGIN()
+    TrinketDeckDB = TrinketDeckDB or {}
+    TrinketDeckCharDB = TrinketDeckCharDB or {}
+    db, char = TrinketDeckDB, TrinketDeckCharDB
+    for key, value in pairs({ scale = 1, sound = true, locked = false, shown = true, angle = 3.6 }) do
+        if db[key] == nil then db[key] = value end
+    end
+    db.pos = db.pos or { x = 0, y = -180 }
+    char.order, char.sets, char.keys = char.order or {}, char.sets or {}, char.keys or {}
+    Build()
+    wasStealthed = IsStealthed()
+    Scan()
+    ApplyKeys()
+    Refresh()
+    for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UPDATE_STEALTH",
+        "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED", "BAG_UPDATE_COOLDOWN", "PLAYER_ENTERING_WORLD",
+        "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do
+        events:RegisterEvent(event)
+    end
+end
+
+function on.PLAYER_REGEN_DISABLED()
+    -- Runs just before the game locks the panel, so tidy up now.
+    StopMoving()
+    if binding then SetBinding(false) end
+    Refresh()
+end
+
+function on.PLAYER_REGEN_ENABLED()
+    if layoutPending then ApplyLayout() end
+    if keysPending then ApplyKeys() end
+    if shownPending then SetPanelShown(db.shown) end
+    LeftCombat()
+    -- The game can report combat for a beat longer, so keep checking briefly.
+    if HasQueue() then C_Timer.After(.1, Go); C_Timer.After(.5, Go) end
+end
+
+function on.UPDATE_STEALTH()
+    local now = IsStealthed()
+    if now and not wasStealthed and char.stealthSet then WearSet(char.stealthSet, true) end
+    wasStealthed = now
+end
+
+on.PLAYER_EQUIPMENT_CHANGED = Go
+on.BAG_UPDATE_DELAYED = Go
+on.PLAYER_ENTERING_WORLD = Go
+on.PLAYER_ALIVE = Go
+on.PLAYER_UNGHOST = Go
+on.BAG_UPDATE_COOLDOWN = RefreshCooldowns
+
+events:SetScript("OnEvent", function(_, event) on[event]() end)
+events:RegisterEvent("PLAYER_LOGIN")
+
+SLASH_TRINKETDECK1 = "/trinketdeck"
+SlashCmdList.TRINKETDECK = function() SetPanelShown(not db.shown) end
