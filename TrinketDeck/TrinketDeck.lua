@@ -13,17 +13,24 @@ local GOLD, TEAL, GREY = { 1, .78, .25 }, { .3, .9, .8 }, { .62, .62, .68 }
 
 local db, char
 local queue = {}            -- [slot] = item id waiting to go on
-local queueIsAuto = false   -- true when a rule, not a click, filled the queue
+local auto = {}             -- [slot] = true when a rule, not a click, lined it up
+local hold = {}             -- [slot] = {id, start}: hand-picked while ranked is on
+local cooldowns = {}        -- [id] = {start, duration}, last known
+local rankRetryAt = 0
+local MAX_RANKS = 10
+-- Putting on a usable trinket locks it for 30 seconds anyway, so one with this
+-- little time left loses nothing by going on now.
+local EQUIP_LOCK = 31
 local tries, worker = 0, nil
 local gathering, gatherSteps = false, 0
 local practiceUntil
 local wasStealthed = false
 local bags, order = {}, {}  -- bags[id] = {bag, slot, link, icon, bound}
-local main, bench, options, status, minimapButton, keyCatcher
+local main, bench, options, ranks, rankButton, status, minimapButton, keyCatcher
 local equipped, spots, setButtons = {}, {}, {}
 local hovered, binding = nil, false
 local layoutPending, keysPending, shownPending = false, false, false
-local Refresh, Process, ApplyLayout, ApplyKeys, RefreshOptions, StartWorker
+local Refresh, Process, ApplyLayout, ApplyKeys, RefreshOptions, StartWorker, RankStep, RefreshRanks
 
 ---------------------------------------------------------------- helpers
 
@@ -123,9 +130,15 @@ end
 
 local function HasQueue() return queue[TOP] ~= nil or queue[BOTTOM] ~= nil end
 
+local function ClearSlot(slot) queue[slot], auto[slot] = nil, nil end
+local function ClearQueue() wipe(queue); wipe(auto) end
+local function HasManual()
+    return (queue[TOP] and not auto[TOP]) or (queue[BOTTOM] and not auto[BOTTOM]) or false
+end
+
 local function FinishSlot(slot)
     local id = queue[slot]
-    queue[slot] = nil
+    ClearSlot(slot)
     tries = 0
     Say(ItemName(id) .. " is on (" .. SLOT_NAME[slot] .. ").", TEAL)
     if equipped[slot] then equipped[slot].flash:Stop(); equipped[slot].flash:Play() end
@@ -141,7 +154,7 @@ Process = function()
     for _, slot in ipairs({ TOP, BOTTOM }) do
         if queue[slot] and not Owned(queue[slot]) then
             Say(ItemName(queue[slot]) .. " isn't in your bags.", GOLD)
-            queue[slot] = nil
+            ClearSlot(slot)
         end
     end
 
@@ -180,9 +193,11 @@ StartWorker = function()
         if HasQueue() then
             Process()
             if tries >= 16 then
-                Say("The game wouldn't let me put that on.", GOLD)
-                wipe(queue)
+                Say(char.ranked and not HasManual() and "That swap was blocked. Trying again soon."
+                    or "The game wouldn't let me put that on.", GOLD)
+                ClearQueue()
                 tries = 0
+                rankRetryAt = GetTime() + 5
             end
         elseif gathering then
             gathering = GatherStep()
@@ -202,54 +217,209 @@ local function Go()
     Refresh()
 end
 
+---------------------------------------------------------------- ranked swap
+
+-- Start time and seconds left. Falls back to the last known timing if the game
+-- is hiding timings from add-ons at the moment.
+local function CooldownOf(id)
+    local home, start, duration = bags[id], nil, nil
+    if Worn(TOP) == id then
+        start, duration = GetInventoryItemCooldown("player", TOP)
+    elseif Worn(BOTTOM) == id then
+        start, duration = GetInventoryItemCooldown("player", BOTTOM)
+    elseif home then
+        start, duration = C_Container.GetContainerItemCooldown(home.bag, home.slot)
+    end
+    if start and duration and not (issecretvalue and (issecretvalue(start) or issecretvalue(duration))) then
+        cooldowns[id] = cooldowns[id] or {}
+        cooldowns[id][1], cooldowns[id][2] = start, duration
+    end
+    local known = cooldowns[id]
+    if not known or known[2] == 0 then return 0, 0 end
+    return known[1], math.max(0, known[1] + known[2] - GetTime())
+end
+
+local function RankOf(id)
+    for i, ranked in ipairs(char.rank) do
+        if ranked == id then return i end
+    end
+end
+
+local function Managed(slot)
+    return char.ranked and not char.lock[slot] and (char.rankSlots == "both" or char.rankSlots == slot)
+end
+
+local function Hold(slot, id)
+    hold[slot] = char.ranked and id and { id = id, start = (CooldownOf(id)) } or nil
+end
+
+local function RankPaused() return char.stealthSet and IsStealthed() end
+
+RankStep = function()
+    if not char.ranked or RankPaused() or GetTime() < rankRetryAt then return end
+    local free, taken = {}, {}
+    for _, slot in ipairs({ TOP, BOTTOM }) do
+        local held, worn = hold[slot], Worn(slot)
+        local manual = queue[slot] and not auto[slot]
+        if held and not manual then
+            local start, left = CooldownOf(held.id)
+            if worn ~= held.id or (left > EQUIP_LOCK and start > held.start + 1) then
+                hold[slot], held = nil, nil
+            end
+        end
+        if manual then
+            taken[queue[slot]] = true
+        elseif held or not Managed(slot) then
+            if worn then taken[worn] = true end
+            if auto[slot] then ClearSlot(slot) end
+        else
+            table.insert(free, slot)
+        end
+    end
+
+    local now, best = GetTime(), {}
+    for _, id in ipairs(char.rank) do
+        if #best == #free then break end
+        if Owned(id) and not taken[id] then
+            local start, left = CooldownOf(id)
+            local on = Worn(TOP) == id or Worn(BOTTOM) == id
+            if left <= EQUIP_LOCK or (on and now - start < char.rankWait) then
+                table.insert(best, id)
+            end
+        end
+    end
+
+    -- Anything already on stays where it is; the rest fill the other slots.
+    local open, changed = {}, false
+    for _, slot in ipairs(free) do
+        local keep
+        for i, id in ipairs(best) do
+            if Worn(slot) == id then keep = i end
+        end
+        if keep then
+            table.remove(best, keep)
+            if queue[slot] then ClearSlot(slot); changed = true end
+        else
+            table.insert(open, slot)
+        end
+    end
+    -- A swap already on its way keeps its slot too.
+    for i = #open, 1, -1 do
+        for n, id in ipairs(best) do
+            if queue[open[i]] == id then
+                table.remove(best, n)
+                table.remove(open, i)
+                break
+            end
+        end
+    end
+    for i, slot in ipairs(open) do
+        if best[i] then
+            queue[slot], auto[slot] = best[i], true
+            tries, changed = 0, true
+        elseif queue[slot] then
+            ClearSlot(slot)
+            changed = true
+        end
+    end
+    if HasQueue() and not InFight() then StartWorker() end
+    if changed then Refresh() end
+    return changed
+end
+
+local function SetRanked(on)
+    char.ranked = on
+    wipe(hold)
+    rankRetryAt = 0
+    for _, slot in ipairs({ TOP, BOTTOM }) do
+        if auto[slot] then ClearSlot(slot) end
+    end
+    if on and #char.rank == 0 then
+        Say("Ranked is on. Now add trinkets to the list.", GOLD)
+    else
+        Say(on and "Ranked swap is on." or "Ranked swap is off.", TEAL)
+    end
+    if on then RankStep() end
+    Go()
+end
+
+local function AddRank(id)
+    if RankOf(id) then return end
+    if #char.rank >= MAX_RANKS then return Say("The ranked list holds " .. MAX_RANKS .. ".", GOLD) end
+    table.insert(char.rank, id)
+end
+
+local function MoveRank(from, to)
+    if not char.rank[from] or not char.rank[to] then return end
+    table.insert(char.rank, to, table.remove(char.rank, from))
+end
+
+local function RanksChanged()
+    Click(true)
+    rankRetryAt = 0
+    RankStep()
+    Go()
+end
+
+---------------------------------------------------------------- picking by hand
+
 local function WaitingText()
     return practiceUntil and "Lined up. Goes on when practice ends." or "Lined up. Goes on when combat drops."
 end
 
 local function Pick(id, slot)
     if not id then return end
-    if queueIsAuto then wipe(queue); queueIsAuto = false end
+    local stuck = char.lock[slot] and slot or (not bags[id] and Worn(Other(slot)) == id and char.lock[Other(slot)] and Other(slot))
+    if stuck then
+        Say("The " .. SLOT_NAME[stuck] .. " slot is locked. Click its padlock to unlock.", GOLD)
+        return
+    end
+    for _, s in ipairs({ TOP, BOTTOM }) do
+        if auto[s] then ClearSlot(s) end
+    end
     tries = 0
     if queue[slot] == id or Worn(slot) == id then
         if queue[slot] then Say("Swap cancelled."); Click(false) end
-        queue[slot] = nil
+        ClearSlot(slot)
+        if Worn(slot) == id then Hold(slot, id) end
         Refresh()
         return
     end
-    if queue[Other(slot)] == id then queue[Other(slot)] = nil end
+    if queue[Other(slot)] == id then ClearSlot(Other(slot)) end
     queue[slot] = id
+    Hold(slot, id)
     Click(true)
     if InFight() then Say(WaitingText(), GOLD) end
     Go()
 end
 
-local function WearSet(index, auto)
+local function WearSet(index, byRule)
     local set = char.sets[index]
     if not set then
-        if not auto then
+        if not byRule then
             Say("Put on two trinkets, then right-click " .. SET_NAMES[index] .. " to save them.", GOLD)
         end
         return
     end
-    if auto and HasQueue() and not queueIsAuto then return end -- your own pick wins
-    wipe(queue)
+    if byRule and HasManual() then return end -- your own pick wins
+    ClearQueue()
     tries = 0
-    queueIsAuto = auto or false
     Scan()
     local missing
     for _, slot in ipairs({ TOP, BOTTOM }) do
         local id = set[slot]
         if id and not Owned(id) then
             missing = id
-        elseif id and Worn(slot) ~= id then
-            queue[slot] = id
+        elseif id and not char.lock[slot] and not (char.lock[Other(slot)] and Worn(Other(slot)) == id) then
+            if Worn(slot) ~= id then queue[slot], auto[slot] = id, byRule end
+            if not byRule then Hold(slot, id) end
         end
     end
-    if not auto then Click(true) end
+    if not byRule then Click(true) end
     if missing then
         Say(ItemName(missing) .. " isn't in your bags.", GOLD)
     elseif not HasQueue() then
-        if not auto then Say(SET_NAMES[index] .. " is already on.", TEAL) end
+        if not byRule then Say(SET_NAMES[index] .. " is already on.", TEAL) end
     elseif InFight() then
         Say(SET_NAMES[index] .. ": " .. WaitingText(), GOLD)
     end
@@ -269,10 +439,11 @@ local function SaveSet(index)
 end
 
 local function LeftCombat()
+    RankStep()
     if not HasQueue() then
         if IsStealthed() and char.stealthSet then
             WearSet(char.stealthSet, true)
-        elseif char.afterSet then
+        elseif char.afterSet and not char.ranked then
             WearSet(char.afterSet, true)
         end
     end
@@ -289,6 +460,21 @@ local function StartPractice()
         if not InFight() then LeftCombat() end
         Refresh()
     end)
+    Refresh()
+end
+
+local function ToggleLock(slot)
+    if not char.lock[slot] and not Worn(slot) then return Say("There's no trinket there to lock.", GOLD) end
+    char.lock[slot] = not char.lock[slot] or nil
+    hold[slot] = nil
+    ClearSlot(slot)
+    if char.lock[slot] then
+        Say(ItemName(Worn(slot)) .. " is locked in the " .. SLOT_NAME[slot] .. " slot.", TEAL)
+    else
+        Say("The " .. SLOT_NAME[slot] .. " slot is unlocked.")
+    end
+    Click(char.lock[slot])
+    RankStep()
     Refresh()
 end
 
@@ -349,6 +535,9 @@ local function DressIcon(b, size)
     b.over:EnableMouse(false)
     b.key = Text(b.over, 10, "OUTLINE")
     b.key:SetPoint("TOPRIGHT", -2, -2)
+    b.rank = Text(b.over, 11, "OUTLINE")
+    b.rank:SetPoint("TOPLEFT", 2, -2)
+    b.rank:SetTextColor(unpack(GOLD))
     b.tag = Text(b.over, 9, "OUTLINE")
     b.tag:SetPoint("BOTTOM", 0, 2)
     b.glow = b.over:CreateTexture(nil, "OVERLAY")
@@ -489,12 +678,23 @@ local function BuildEquipped(slot, x)
     b.next:SetTexCoord(.07, .93, .07, .93)
     b:HookScript("PostClick", function(self, button, down)
         if down or BindingClick(self, button) then return end
-        if button == "RightButton" and queue[slot] then
-            queue[slot] = nil
+        if button ~= "RightButton" then return end
+        if queue[slot] and not auto[slot] then
+            ClearSlot(slot)
+            hold[slot] = nil
             Say("Swap cancelled.")
             Click(false)
-            Refresh()
+        elseif hold[slot] then
+            hold[slot] = nil
+            Say("Ranked swap is choosing this slot again.", TEAL)
+            Click(true)
+        elseif auto[slot] and not char.ranked then
+            ClearSlot(slot)
+            Say("Swap cancelled.")
+            Click(false)
         end
+        RankStep()
+        Refresh()
     end)
     Help(b, function(_, tip)
         if not tip:SetInventoryItem("player", slot) then
@@ -504,9 +704,46 @@ local function BuildEquipped(slot, x)
         Hint(tip, "Left-click: use this trinket")
         if queue[slot] then
             Hint(tip, "Next up: " .. ItemName(queue[slot]))
-            Hint(tip, "Right-click: cancel that swap")
+            if not auto[slot] or not char.ranked then Hint(tip, "Right-click: cancel that swap") end
+        elseif hold[slot] then
+            Hint(tip, "Held: you picked this by hand, so ranked swap leaves it on until you use it")
+            Hint(tip, "Right-click: let ranked swap choose again")
         end
     end)
+    b.rank:ClearAllPoints()
+    b.rank:SetPoint("LEFT", 3, 0)
+
+    -- The padlock is an ordinary button on top, so it works in combat too.
+    local lock = CreateFrame("Button", nil, b)
+    b.lock = lock
+    lock:SetSize(18, 18)
+    lock:SetPoint("TOPLEFT", -3, 3)
+    lock:SetFrameLevel(b.over:GetFrameLevel() + 2)
+    lock.back = Fill(lock, "BACKGROUND", .05, .05, .07, .9)
+    lock.back:SetAllPoints()
+    -- Drawn from plain shapes: a body, and a shackle that lifts when open.
+    lock.body = Fill(lock, "ARTWORK", 1, 1, 1, 1)
+    lock.body:SetSize(10, 7)
+    lock.body:SetPoint("BOTTOM", 0, 3)
+    lock.bar = Fill(lock, "ARTWORK", 1, 1, 1, 1)
+    lock.bar:SetSize(8, 2)
+    lock.bar:SetPoint("BOTTOM", lock.body, "TOP", 0, 3)
+    lock.left = Fill(lock, "ARTWORK", 1, 1, 1, 1)
+    lock.left:SetSize(2, 4)
+    lock.left:SetPoint("BOTTOMLEFT", lock.body, "TOPLEFT", 1, 0)
+    lock.right = Fill(lock, "ARTWORK", 1, 1, 1, 1)
+    lock.right:SetSize(2, 4)
+    lock.right:SetPoint("BOTTOMRIGHT", lock.body, "TOPRIGHT", -1, 0)
+    lock:RegisterForClicks("AnyUp")
+    lock:SetScript("OnClick", function() ToggleLock(slot) end)
+    lock:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(char.lock[slot] and "Locked" or "Unlocked")
+        Hint(GameTooltip, char.lock[slot] and "Click: unlock, so this trinket can be swapped again"
+            or "Click: keep this trinket in this slot, no matter the ranking or pair")
+        GameTooltip:Show()
+    end)
+    lock:SetScript("OnLeave", function() GameTooltip:Hide() end)
     equipped[slot] = b
 end
 
@@ -652,10 +889,10 @@ local function BuildOptions()
         table.insert(options.rows, b)
     end
     Row(function() return "When I stealth, wear: " .. SetName(char.stealthSet) end,
-        "Puts this pair on every time you go into stealth. After a Vanish it goes on once combat drops. A trinket you picked yourself always wins.",
+        "Puts this pair on every time you go into stealth. After a Vanish it goes on once combat drops. A trinket you picked yourself always wins. Ranked swap pauses until you leave stealth.",
         function() char.stealthSet = NextSet(char.stealthSet) end)
     Row(function() return "After combat, wear: " .. SetName(char.afterSet) end,
-        "Puts this pair back on when a fight ends, so you're ready for the next one.",
+        "Puts this pair back on when a fight ends, so you're ready for the next one. Not used while Ranked is on.",
         function() char.afterSet = NextSet(char.afterSet) end)
     Row(function()
         return "Keep spares in: " .. (not char.bag and "Any bag" or char.bag == 0 and "Backpack" or "Bag " .. char.bag)
@@ -704,8 +941,218 @@ RefreshOptions = function()
     for _, b in ipairs(options.rows) do b.label:SetText(b.getLabel()) end
 end
 
+-- Opens a window on whichever side of the panel has room.
+local function PlaceBeside(window)
+    local right = (main:GetRight() or 0) * db.scale
+    window:ClearAllPoints()
+    if right + (window:GetWidth() + 6) * db.scale > UIParent:GetWidth() then
+        window:SetPoint("TOPRIGHT", main, "TOPLEFT", -6, 0)
+    else
+        window:SetPoint("TOPLEFT", main, "TOPRIGHT", 6, 0)
+    end
+end
+
+---------------------------------------------------------------- ranked window
+
+local SLOT_CHOICES = { both = TOP, [TOP] = BOTTOM, [BOTTOM] = "both" }
+local SLOT_LABEL = { both = "Both slots", [TOP] = "Top slot only", [BOTTOM] = "Bottom slot only" }
+
+local function TimeText(seconds)
+    if seconds >= 60 then return string.format("%d:%02d", seconds / 60, seconds % 60) end
+    return math.ceil(seconds) .. "s"
+end
+
+local function RowHelp(b, title, text)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(type(title) == "function" and title() or title)
+        GameTooltip:AddLine(text, .3, .9, .8, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+local function BuildRankRow(i)
+    local row = SmallButton(ranks, nil, 256, 24)
+    row:SetPoint("TOPLEFT", 10, -46 - (i - 1) * 26)
+    row.index = i
+    row.number = Text(row, 12, "OUTLINE")
+    row.number:SetPoint("LEFT", 5, 0)
+    row.number:SetText(i)
+    row.number:SetTextColor(unpack(GOLD))
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(20, 20)
+    row.icon:SetPoint("LEFT", 22, 0)
+    row.icon:SetTexCoord(.07, .93, .07, .93)
+    row.label:ClearAllPoints()
+    row.label:SetPoint("LEFT", 47, 0)
+    row.label:SetWidth(84)
+    row.label:SetJustifyH("LEFT")
+    row.label:SetWordWrap(false)
+    row.state = Text(row, 10)
+    row.state:SetPoint("RIGHT", -86, 0)
+    local function Small(text, width, right, onClick)
+        local b = SmallButton(row, nil, width, 18)
+        b:SetPoint("RIGHT", right, 0)
+        b.back:SetVertexColor(.3, .28, .34)
+        b.label:ClearAllPoints()
+        b.label:SetPoint("CENTER")
+        b.label:SetText(text)
+        b:SetScript("OnClick", function() onClick(); RanksChanged() end)
+        return b
+    end
+    row.up = Small("Up", 24, -58, function() MoveRank(i, i - 1) end)
+    row.down = Small("Dn", 24, -32, function() MoveRank(i, i + 1) end)
+    row.remove = Small("X", 24, -4, function() table.remove(char.rank, i) end)
+    RowHelp(row.up, "Move up", "Higher trinkets are worn first.")
+    RowHelp(row.down, "Move down", "Higher trinkets are worn first.")
+    RowHelp(row.remove, "Take off the list", "Ranked swap will ignore this trinket.")
+    RowHelp(row, function() return "Rank " .. i .. ": " .. ItemName(char.rank[i]) end,
+        "Drag it onto another row to move it, or use Up and Dn.")
+    row:RegisterForDrag("LeftButton")
+    row:SetScript("OnDragStart", function(self) self:SetAlpha(.4) end)
+    row:SetScript("OnDragStop", function(self)
+        self:SetAlpha(1)
+        for _, other in ipairs(ranks.rows) do
+            if other ~= self and other:IsShown() and other:IsMouseOver() then
+                MoveRank(i, other.index)
+                return RanksChanged()
+            end
+        end
+    end)
+    ranks.rows[i] = row
+end
+
+local function BuildRankAdd(i)
+    local b = CreateFrame("Button", nil, ranks)
+    DressIcon(b, 28)
+    b:RegisterForClicks("AnyUp")
+    b:SetScript("OnClick", function(self)
+        if not self.id then return end
+        AddRank(self.id)
+        RanksChanged()
+    end)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        local home = bags[self.id]
+        if home then
+            GameTooltip:SetBagItem(home.bag, home.slot)
+        else
+            GameTooltip:SetInventoryItem("player", Worn(TOP) == self.id and TOP or BOTTOM)
+        end
+        GameTooltip:AddLine(" ")
+        Hint(GameTooltip, "Click: add to the bottom of the ranked list")
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    ranks.adds[i] = b
+end
+
+local function BuildRanks()
+    ranks = CreateFrame("Frame", "TrinketDeckRanks", UIParent)
+    ranks:SetSize(276, 200)
+    ranks:SetPoint("TOPLEFT", main, "TOPRIGHT", 6, 0)
+    ranks:SetFrameStrata("DIALOG")
+    ranks:SetClampedToScreen(true)
+    ranks:EnableMouse(true)
+    Panel(ranks)
+    ranks:Hide()
+    ranks.rows, ranks.adds, ranks.buttons = {}, {}, {}
+    local title = Text(ranks, 12)
+    title:SetPoint("TOPLEFT", 10, -9)
+    title:SetText("Ranked Trinket Swap")
+    title:SetTextColor(unpack(GOLD))
+    local sub = Text(ranks, 10)
+    sub:SetPoint("TOPLEFT", 10, -27)
+    sub:SetText("Wears the highest trinkets that are ready.")
+    sub:SetTextColor(unpack(GREY))
+    for i = 1, MAX_RANKS do BuildRankRow(i) end
+    ranks.addTitle = Text(ranks, 10)
+    ranks.addTitle:SetTextColor(unpack(GREY))
+    for i = 1, MAX_SPOTS do BuildRankAdd(i) end
+    local function Button(label, help, onClick)
+        local b = SmallButton(ranks, nil, 256, 20)
+        b.getLabel = label
+        b:SetScript("OnClick", function() onClick(); Click(true); RefreshRanks() end)
+        RowHelp(b, label, help)
+        table.insert(ranks.buttons, b)
+    end
+    Button(function() return "Ranked swap: " .. (char.ranked and "On" or "Off") end,
+        "When you use a trinket, the next ready one goes on. The better one comes back when it's ready again. Swaps wait for combat to drop.",
+        function() SetRanked(not char.ranked) end)
+    Button(function() return "Swaps in: " .. SLOT_LABEL[char.rankSlots] end,
+        "Choose which slots ranked swap may change. To keep one trinket on, click the padlock on its icon.",
+        function() char.rankSlots = SLOT_CHOICES[char.rankSlots]; wipe(hold); RankStep(); Go() end)
+    Button(function() return "After using one, keep it on: " .. (char.rankWait == 0 and "No wait" or char.rankWait .. " sec") end,
+        "Use this if taking a trinket off early ends its effect. It stays on this long after you use it.",
+        function() char.rankWait = char.rankWait >= 30 and 0 or char.rankWait + 10; RankStep(); Go() end)
+    Button(function() return "Close" end, "Close this window.", function() ranks:Hide() end)
+end
+
+RefreshRanks = function()
+    if not ranks or not ranks:IsShown() then return end
+    for i, row in ipairs(ranks.rows) do
+        local id = char.rank[i]
+        row:SetShown(id ~= nil)
+        if id then
+            row.icon:SetTexture(ItemIcon(id))
+            row.label:SetText(ItemName(id))
+            row.up:SetAlpha(i > 1 and 1 or .3)
+            row.down:SetAlpha(i < #char.rank and 1 or .3)
+            local _, left = CooldownOf(id)
+            local on = Worn(TOP) == id or Worn(BOTTOM) == id
+            if not Owned(id) then
+                row.state:SetText("not here"); row.state:SetTextColor(unpack(GREY))
+            elseif left > 0 then
+                row.state:SetText(TimeText(left)); row.state:SetTextColor(1, .5, .4)
+            else
+                row.state:SetText(on and "on" or "ready"); row.state:SetTextColor(unpack(TEAL))
+            end
+        end
+    end
+    local y = -46 - #char.rank * 26 - 4
+    ranks.addTitle:ClearAllPoints()
+    ranks.addTitle:SetPoint("TOPLEFT", 10, y)
+    ranks.addTitle:SetText(#char.rank == 0 and "Click your best trinket first, then the next best:" or "Click to add:")
+    y = y - 16
+    local n = 0
+    for _, id in ipairs(order) do
+        if not RankOf(id) and n < MAX_SPOTS then
+            n = n + 1
+            local b = ranks.adds[n]
+            b.id = id
+            b.icon:SetTexture(ItemIcon(id))
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", 10 + ((n - 1) % 8) * 32, y - math.floor((n - 1) / 8) * 32)
+            b:Show()
+        end
+    end
+    for i = n + 1, MAX_SPOTS do ranks.adds[i].id = nil; ranks.adds[i]:Hide() end
+    y = y - math.ceil(n / 8) * 32 - 6
+    for _, b in ipairs(ranks.buttons) do
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", 10, y)
+        b.label:SetText(b.getLabel())
+        y = y - 23
+    end
+    ranks:SetHeight(-y + 6)
+end
+
+local function ToggleRanks()
+    if options:IsShown() then
+        if binding then SetBinding(false) end
+        options:Hide()
+    end
+    PlaceBeside(ranks)
+    ranks:SetShown(not ranks:IsShown())
+    Scan()
+    RefreshRanks()
+end
+
 local function ToggleOptions()
     if options:IsShown() and binding then SetBinding(false) end
+    ranks:Hide()
+    PlaceBeside(options)
     options:SetShown(not options:IsShown())
     RefreshOptions()
 end
@@ -715,6 +1162,7 @@ ApplyLayout = function()
     layoutPending = false
     main:SetScale(db.scale)
     options:SetScale(db.scale)
+    ranks:SetScale(db.scale)
     main:ClearAllPoints()
     local p = db.pos
     -- Saved in screen units, so changing the size keeps the corner in place.
@@ -733,6 +1181,7 @@ local function SetPanelShown(on)
     if not on then
         if binding then SetBinding(false) end
         options:Hide()
+        ranks:Hide()
     end
 end
 
@@ -803,7 +1252,7 @@ local function Build()
 
     local bar = CreateFrame("Frame", nil, main)
     bar:SetPoint("TOPLEFT")
-    bar:SetPoint("TOPRIGHT", -70, 0)
+    bar:SetPoint("TOPRIGHT", -148, 0)
     bar:SetHeight(20)
     bar:EnableMouse(true)
     bar:RegisterForDrag("LeftButton")
@@ -828,6 +1277,23 @@ local function Build()
         GameTooltip:Show()
     end)
     gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    rankButton = SmallButton(main, "TrinketDeckRanked", 74, 16)
+    rankButton:SetPoint("TOPRIGHT", -70, -4)
+    rankButton:SetScript("OnClick", function(self, button)
+        if BindingClick(self, button) then return end
+        if button == "RightButton" then return ToggleRanks() end
+        SetRanked(not char.ranked)
+        Click(char.ranked)
+        if char.ranked and #char.rank == 0 and not ranks:IsShown() then ToggleRanks() end
+        RefreshRanks()
+    end)
+    Help(rankButton, function(_, tip)
+        tip:SetText("Ranked Trinket Swap")
+        tip:AddLine("Wears your best trinkets that are ready. Use one and the next takes its place, then the better one comes back when it's ready.", 1, 1, 1, true)
+        Hint(tip, "Left-click: turn on or off")
+        Hint(tip, "Right-click: set the order")
+    end)
 
     BuildEquipped(TOP, 8)
     BuildEquipped(BOTTOM, 64)
@@ -857,6 +1323,7 @@ local function Build()
     end)
 
     BuildOptions()
+    BuildRanks()
     BuildMinimap()
     ApplyLayout()
     main:SetShown(db.shown)
@@ -904,11 +1371,19 @@ Refresh = function()
         local id = Worn(slot)
         b.icon:SetTexture(ItemIcon(id))
         b.key:SetText(KeyLabel(b:GetName()))
-        b.tag:SetText(slot == TOP and "TOP" or "BOTTOM")
+        local held = char.ranked and hold[slot] and Managed(slot) and hold[slot].id == id
+        local locked = char.lock[slot]
+        b.tag:SetText(locked and "LOCKED" or held and "HELD" or slot == TOP and "TOP" or "BOTTOM")
+        b.tag:SetTextColor(unpack((locked or held) and TEAL or { 1, 1, 1 }))
+        b.rank:SetText(char.ranked and id and RankOf(id) or "")
         local waiting = queue[slot]
         b.next:SetShown(waiting ~= nil)
         if waiting then b.next:SetTexture(ItemIcon(waiting)) end
-        b.edge:SetVertexColor(unpack(waiting and GOLD or { .45, .42, .36 }))
+        b.edge:SetVertexColor(unpack(waiting and GOLD or locked and TEAL or { .45, .42, .36 }))
+        for _, part in ipairs({ "body", "bar", "left", "right" }) do
+            b.lock[part]:SetVertexColor(unpack(locked and TEAL or { .55, .55, .6 }))
+        end
+        b.lock.right:SetShown(locked and true or false)
         Pulse(b, waiting ~= nil, GOLD)
     end
 
@@ -924,6 +1399,7 @@ Refresh = function()
             b.icon:SetDesaturated(worn and not bags[id] or false)
             b.icon:SetAlpha(worn and not bags[id] and .45 or 1)
             b.key:SetText(KeyLabel(b:GetName()))
+            b.rank:SetText(char.ranked and RankOf(id) or "")
             local mark = waiting or worn
             b.tag:SetText(mark == TOP and "TOP" or mark == BOTTOM and "BOT" or "")
             b.tag:SetTextColor(unpack(waiting and GOLD or GREY))
@@ -934,6 +1410,10 @@ Refresh = function()
         end
     end
     bench:SetHeight(math.max(1, math.ceil(count / COLS)) * 37 + 28)
+
+    rankButton.label:SetText(char.ranked and "Ranked: On" or "Ranked: Off")
+    if char.ranked then rankButton.back:SetVertexColor(.12, .36, .33) else rankButton.back:SetVertexColor(.2, .19, .24) end
+    RefreshRanks()
 
     for i, b in ipairs(setButtons) do
         local set = char.sets[i]
@@ -976,11 +1456,20 @@ function on.PLAYER_LOGIN()
     end
     db.pos = db.pos or { x = 0, y = -180 }
     char.order, char.sets, char.keys = char.order or {}, char.sets or {}, char.keys or {}
+    char.rank = char.rank or {}
+    char.lock = char.lock or {}
+    char.rankSlots = char.rankSlots or "both"
+    char.rankWait = char.rankWait or 0
     Build()
     wasStealthed = IsStealthed()
     Scan()
     ApplyKeys()
     Refresh()
+    -- Runs even while the panel is hidden, so ranked swaps keep working.
+    C_Timer.NewTicker(.5, function()
+        RankStep()
+        RefreshRanks()
+    end)
     for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UPDATE_STEALTH",
         "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED", "BAG_UPDATE_COOLDOWN", "PLAYER_ENTERING_WORLD",
         "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do
