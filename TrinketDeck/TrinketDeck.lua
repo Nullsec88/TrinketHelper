@@ -2531,12 +2531,13 @@ Ease.PAIR_NAMES = { unpack(SET_NAMES) }
 -- A name and its key share the button, smaller if they must.
 function Ease.FitPair(b)
     local f, key = b.label, b.key
-    local state = f:GetText() .. "/" .. key:GetText() .. "/" .. db.style
+    local keyed = (key:GetText() or "") ~= "" -- the game gives nil, not "", for no words
+    local state = (f:GetText() or "") .. "/" .. (key:GetText() or "") .. "/" .. db.style
     if b.fitState == state then return end
     b.fitState = state
     local size, room = f.size, b.w - (T.sets.align == "LEFT" and 18 or 6)
     f:SetFont(f.file, size, f.flags)
-    while size > 7 and f:GetUnboundedStringWidth() + (key:GetText() ~= "" and key:GetUnboundedStringWidth() + 4 or 0) > room do
+    while size > 7 and f:GetUnboundedStringWidth() + (keyed and key:GetUnboundedStringWidth() + 4 or 0) > room do
         size = size - 1
         f:SetFont(f.file, size, f.flags)
     end
@@ -3440,9 +3441,8 @@ function Make.All()
     end
     ApplyLayout()
     main:SetShown(db.shown)
+    StartDriver() -- first, so windows can still open if drawing the panel ever fails
     ApplyStyle(db.style)
-
-    StartDriver()
 end
 
 ---------------------------------------------------------------- refresh
@@ -3576,7 +3576,7 @@ Refresh = function()
         Ease.FitPair(b) -- COMPASS 5
         -- The name makes room for its key, so the two stay centred together.
         if T.sets.align == "CENTER" then
-            local wide = b.key:GetText() ~= "" and b.key:GetStringWidth() or 0
+            local wide = (b.key:GetText() or "") ~= "" and b.key:GetStringWidth() or 0
             b.label:ClearAllPoints()
             b.label:SetPoint("CENTER", wide and wide > 0 and -(wide + 4) / 2 or 0, 0)
         end
