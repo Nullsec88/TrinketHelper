@@ -574,6 +574,8 @@ local STYLES = {
         title = { "TOP", -58, -120 }, rank = { 114, -118, 62, 20 }, gear = { 184, -119, 18 },
         sets = { { 39, -96 }, { 105, -96 }, { 171, -96 }, w = 62, h = 20, align = "CENTER" },
         button = { file = "c_btn", margin = 10 },
+        row = { file = "c_btn", margin = 10, color = { .17, .15, .165 } },
+        switch = { track = "c_pill", margin = 8, knob = "c_knob", w = 34, h = 16, kw = 18, kh = 18, on = { .3, .74, .45 }, off = { .36, .33, .35 }, knobOn = { 1, 1, 1 }, knobOff = { .86, .84, .85 } },
         tone = { normal = { { .25, .22, .24 }, { 1, 1, 1 } }, light = { { .38, .34, .37 }, { 1, 1, 1 } }, on = { { .3, .68, .42 }, { 1, 1, 1 } } },
         ring = "ring",
     },
@@ -589,6 +591,8 @@ local STYLES = {
         title = { "LEFT", 22, -18 }, rank = { 170, -16, 70, 20 }, gear = { 246, -17, 18 },
         sets = { { 186, -45 }, { 186, -70 }, { 186, -95 }, w = 80, h = 22, align = "LEFT", file = "d_arrow" },
         button = { file = "d_btn", margin = 9 },
+        row = { file = "d_slot", margin = 8, color = { .215, .205, .165 } },
+        switch = { track = "d_slot", margin = 7, knob = "d_knob", w = 38, h = 15, kw = 24, kh = 24, on = { .5, .74, .12 }, off = { .24, .23, .18 }, knobOn = { .82, 1, .42 }, knobOff = { .66, .65, .56 } },
         tone = { normal = { { .31, .29, .24 }, { .92, .94, .85 } }, light = { { .47, .44, .36 }, { .97, .98, .92 } }, on = { { .74, .97, .27 }, { .07, .09, .04 } } },
         ring = "d_ring",
     },
@@ -604,6 +608,8 @@ local STYLES = {
         title = { "LEFT", 26, -8 }, rank = { 172, -4, 80, 24 }, gear = { 258, -5, 18 },
         sets = { { 186, -40 }, { 181, -66 }, { 176, -92 }, w = 94, h = 22, align = "CENTER", file = "e_pair", extra = 3 },
         button = { file = "e_btn", margin = 10, flat = true },
+        row = { file = "e_btn", margin = 10, flat = true, color = { .15, .155, .19 } },
+        switch = { track = "e_btn", margin = 8, flat = true, knob = "e_tab", w = 40, h = 16, kw = 21, kh = 16, on = { .91, .14, .23 }, off = { .3, .31, .37 }, knobOn = { 1, 1, 1 }, knobOff = { .74, .75, .8 } },
         tone = { normal = { { .16, .165, .2 }, { 1, 1, 1 } }, light = { { .27, .28, .33 }, { 1, 1, 1 } }, on = { { 1, 1, 1 }, { .08, .085, .1 } } },
         badge = "e_tab",
         ring = "ring",
@@ -1479,6 +1485,94 @@ local function SmallButton(parent, name, width, height, tone)
     return b
 end
 
+-- An on/off switch whose knob slides across.
+local function Switch(parent)
+    local f = CreateFrame("Frame", nil, parent)
+    f.track = Art(f, "ARTWORK")
+    f.track:SetAllPoints()
+    f.knob = Art(f, "OVERLAY")
+    f.at = 0
+    local function Place()
+        local look = T.switch
+        local reach = look.w - (look.track == "d_slot" and 16 or look.kw - (look.flat and 0 or 1))
+        f.knob:ClearAllPoints()
+        f.knob:SetPoint("CENTER", (f.at - .5) * reach, 0)
+        local a, b = look.off, look.on
+        f.track:SetVertexColor(a[1] + (b[1] - a[1]) * f.at, a[2] + (b[2] - a[2]) * f.at, a[3] + (b[3] - a[3]) * f.at)
+        f.knob:SetVertexColor(unpack(f.at > .5 and look.knobOn or look.knobOff))
+    end
+    Skin(function()
+        local look = T.switch
+        f:SetSize(look.w, look.h)
+        f.track:SetTexture(ART .. look.track)
+        Slice(f.track, look.margin, look.flat)
+        f.knob:SetTexture(ART .. look.knob)
+        f.knob:SetSize(look.kw, look.kh)
+        Place()
+    end)
+    f.Set = function(on)
+        on = on and true or false
+        if f.on == on then return end
+        local first = f.on == nil
+        f.on = on
+        local from, to = f.at, on and 1 or 0
+        if first then f.at = to return Place() end
+        Tween(f, "slide", .18, function(k) f.at = from + (to - from) * EaseBoth(k); Place() end)
+    end
+    return f
+end
+
+-- One setting: its name on the left, and a switch or its current value on the right.
+local function SettingRow(parent, width, height)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(width, height)
+    b:RegisterForClicks("AnyUp")
+    b.back = Art(b, "BACKGROUND")
+    b.back:SetAllPoints()
+    b.shine = Art(b, "HIGHLIGHT")
+    b.shine:SetAllPoints()
+    b.shine:SetBlendMode("ADD")
+    b.shine:SetVertexColor(1, 1, 1, .09)
+    b.name = Text(b, 11, "window")
+    b.name:SetPoint("LEFT", 11, 0)
+    Skin(function()
+        for _, t in ipairs({ b.back, b.shine }) do
+            t:SetTexture(ART .. T.row.file)
+            Slice(t, T.row.margin, T.row.flat)
+        end
+        b.back:SetVertexColor(unpack(T.row.color))
+        b.name:SetTextColor(unpack(IVORY))
+    end)
+    return b
+end
+
+-- The X in a window's top corner.
+local function CloseButton(window, onClose)
+    local b = CreateFrame("Button", nil, window)
+    window.close = b
+    b:SetSize(22, 22)
+    b:SetPoint("CENTER", window, "TOPRIGHT", -32, -25)
+    b.mark = Art(b, "ARTWORK", "cross")
+    b.mark:SetPoint("CENTER")
+    b.mark:SetSize(17, 17)
+    b.mark:SetAlpha(.75)
+    b:SetScript("OnEnter", function(self)
+        self.mark:SetSize(20, 20)
+        self.mark:SetAlpha(1)
+        if T ~= STYLES.strike then self.mark:SetVertexColor(1, .45, .4) end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Close")
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self)
+        self.mark:SetSize(17, 17)
+        self.mark:SetAlpha(.75)
+        self.mark:SetVertexColor(1, 1, 1)
+        GameTooltip:Hide()
+    end)
+    b:SetScript("OnClick", function() Click(false); onClose() end)
+end
+
 local function BuildSet(index)
     local b = SmallButton(main, "TrinketDeckSet" .. index, 98, 21)
     b.key = Text(b, 9, "label")
@@ -1579,29 +1673,44 @@ local function BuildOptions()
         options.styles[i] = b
     end
     local y = -76
-    local function Row(label, help, onClick)
-        local b = SmallButton(options, nil, 228, 22)
+    -- With isOn, the row shows a switch. Without it, its value and an arrow.
+    local function Row(name, value, help, onClick, isOn)
+        local b = SettingRow(options, 228, 24)
         b:SetPoint("TOPLEFT", 22, y)
-        y = y - 25
-        b.getLabel = label
+        y = y - 27
+        b.name:SetText(name)
+        b.getLabel = function() return name .. ": " .. value() end
+        if isOn then
+            b.isOn = isOn
+            b.switch = Switch(b)
+            b.switch:SetPoint("RIGHT", -9, 0)
+        else
+            b.value = Text(b, 11, "bold")
+            b.value:SetPoint("RIGHT", -22, 0)
+            b.getValue = value
+            b.arrow = Art(b, "ARTWORK", "chevron")
+            b.arrow:SetSize(13, 13)
+            b.arrow:SetPoint("RIGHT", -7, 0)
+            b.arrow:SetAlpha(.6)
+        end
         b:SetScript("OnClick", function() onClick(); Click(true); RefreshOptions(); Refresh() end)
         b:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(label())
+            GameTooltip:SetText(b.getLabel())
             GameTooltip:AddLine(help, .58, .93, .68, true)
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         table.insert(options.rows, b)
     end
-    Row(function() return "When I stealth, wear: " .. SetName(char.stealthSet) end,
+    Row("When I stealth, wear", function() return SetName(char.stealthSet) end,
         "Puts this pair on every time you go into stealth. After a Vanish it goes on once combat drops. A trinket you picked yourself always wins. Ranked swap pauses until you leave stealth.",
         function() char.stealthSet = NextSet(char.stealthSet) end)
-    Row(function() return "After combat, wear: " .. SetName(char.afterSet) end,
+    Row("After combat, wear", function() return SetName(char.afterSet) end,
         "Puts this pair back on when a fight ends, so you're ready for the next one. Not used while Ranked is on.",
         function() char.afterSet = NextSet(char.afterSet) end)
-    Row(function()
-        return "Keep spares in: " .. (not char.bag and "Any bag" or char.bag == 0 and "Backpack" or "Bag " .. char.bag)
+    Row("Keep spares in", function()
+        return (not char.bag and "Any bag" or char.bag == 0 and "Backpack" or "Bag " .. char.bag)
     end, "Moves your spare trinkets into one bag, and returns them there after each swap. Bag 1 is the one next to your backpack.",
         function()
             repeat
@@ -1620,35 +1729,65 @@ local function BuildOptions()
                 end)
             end
         end)
-    Row(function() return binding and "Finish setting keys" or "Set keys" end,
-        "Click this, point at any trinket or pair, and press the key you want. Keys on spare trinkets put them in the top slot.",
-        function() SetBinding(not binding) end)
-    Row(function() return "Practice fight (8 seconds)" end,
-        "Acts as if you're in combat for 8 seconds, so you can try lining up swaps somewhere safe.",
-        StartPractice)
-    Row(function() return "Size: " .. math.floor(db.scale * 100 + .5) .. "%" end,
+    Row("Size", function() return math.floor(db.scale * 100 + .5) .. "%" end,
         "Makes the whole panel bigger. Goes back to small after 150%.",
         function() db.scale = db.scale >= 1.45 and .8 or db.scale + .1; ApplyLayout() end)
-    Row(function() return "Panel: " .. (db.locked and "Locked" or "Can be moved") end,
-        "Lock the panel so it can't be dragged by accident. To move it, drag the title bar.",
-        function() db.locked = not db.locked end)
-    Row(function() return "Sounds: " .. (db.sound and "On" or "Off") end,
+    Row("Lock panel in place", function() return db.locked and "On" or "Off" end,
+        "Stops the panel being dragged by accident. To move it, turn this off and drag the title.",
+        function() db.locked = not db.locked end, function() return db.locked end)
+    Row("Sounds", function() return db.sound and "On" or "Off" end,
         "Small click sounds when you line up or cancel a swap.",
-        function() db.sound = not db.sound end)
-    Row(function() return "Animations: " .. (db.motion and "On" or "Off") end,
+        function() db.sound = not db.sound end, function() return db.sound end)
+    Row("Animations", function() return db.motion and "On" or "Off" end,
         "Swaps, splashes, slashes and everything else that moves. Turn this off for a still panel.",
-        function() db.motion = not db.motion; if not db.motion then StopMotion() end end)
-    Row(function() return "Close" end, "Close these settings.",
-        function()
-            if binding then SetBinding(false) end
-            options:Hide()
+        function() db.motion = not db.motion; if not db.motion then StopMotion() end end, function() return db.motion end)
+    -- Things to do, rather than things to set, are real buttons.
+    y = y - 5
+    local function Action(x, label, help, onClick)
+        local b = SmallButton(options, nil, 111, 26, "light")
+        b:SetPoint("TOPLEFT", x, y)
+        b.label:ClearAllPoints()
+        b.label:SetPoint("CENTER")
+        b.getLabel = label
+        b.action = true
+        b:SetScript("OnClick", function() onClick(); Click(true); RefreshOptions(); Refresh() end)
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(label())
+            GameTooltip:AddLine(help, .58, .93, .68, true)
+            GameTooltip:Show()
         end)
-    options:SetHeight(-y + 18)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        table.insert(options.rows, b)
+    end
+    Action(22, function() return binding and "Done" or "Set keys" end,
+        "Click this, point at any trinket or pair, and press the key you want. Keys on spare trinkets put them in the top slot. Click again or press Esc when you're done.",
+        function() SetBinding(not binding) end)
+    Action(139, function() return "Practice fight" end,
+        "Acts as if you're in combat for 8 seconds, so you can try lining up swaps somewhere safe.",
+        StartPractice)
+    y = y - 28
+    CloseButton(options, function()
+        if binding then SetBinding(false) end
+        options:Hide()
+    end)
+    options:SetHeight(-y + 24)
 end
 
 RefreshOptions = function()
     if not options then return end
-    for _, b in ipairs(options.rows) do b.label:SetText(b.getLabel()) end
+    for _, b in ipairs(options.rows) do
+        if b.action then
+            b.label:SetText(b.getLabel())
+            Tone(b, binding and b == options.rows[#options.rows - 1] and "on" or "light")
+        elseif b.switch then
+            b.switch.Set(b.isOn())
+        else
+            local value = b.getValue()
+            b.value:SetText(value)
+            b.value:SetTextColor(unpack(value == "Off" and GREY or GOLD))
+        end
+    end
     for _, b in ipairs(options.styles) do Tone(b, b.style == db.style and "on" or "normal") end
 end
 
@@ -1665,7 +1804,6 @@ end
 
 ---------------------------------------------------------------- ranked window
 
-local SLOT_CHOICES = { both = TOP, [TOP] = BOTTOM, [BOTTOM] = "both" }
 local SLOT_LABEL = { both = "Both slots", [TOP] = "Top slot only", [BOTTOM] = "Bottom slot only" }
 
 local function TimeText(seconds)
@@ -1790,7 +1928,7 @@ local function BuildRanks()
     ranks:EnableMouse(true)
     Panel(ranks)
     ranks:Hide()
-    ranks.rows, ranks.adds, ranks.buttons = {}, {}, {}
+    ranks.rows, ranks.adds = {}, {}
     AddOpening(ranks)
     local title = Text(ranks, 14, "bold")
     title:SetPoint("LEFT", ranks, "TOPLEFT", 26, -25)
@@ -1807,20 +1945,40 @@ local function BuildRanks()
         for _, words in ipairs({ sub, ranks.keepTitle, ranks.addTitle }) do words:SetTextColor(unpack(GREY)) end
     end)
     for i = 1, MAX_SPOTS do BuildRankAdd(i) end
-    local function Button(label, help, onClick)
-        local b = SmallButton(ranks, nil, 400, 20)
-        b.getLabel = label
-        b:SetScript("OnClick", function() onClick(); Click(true); RefreshRanks() end)
-        RowHelp(b, label, help)
-        table.insert(ranks.buttons, b)
+    -- Ranked swap on the left, and which slots it may change on the right.
+    local power = SettingRow(ranks, 142, 30)
+    ranks.power = power
+    power.name:SetText("Ranked swap")
+    power.switch = Switch(power)
+    power.switch:SetPoint("RIGHT", -9, 0)
+    power:SetScript("OnClick", function() SetRanked(not char.ranked); Click(char.ranked); RefreshRanks() end)
+    RowHelp(power, function() return "Ranked swap: " .. (char.ranked and "On" or "Off") end,
+        "When you use a trinket, the next ready one goes on. The better one comes back when it's ready again. If they're all down, your highest ranked go on. Swaps wait for combat to drop.")
+    local where = SettingRow(ranks, 252, 30)
+    ranks.where = where
+    where:EnableMouse(false)
+    where.name:SetText("Swaps in")
+    ranks.picks = {}
+    for i, choice in ipairs({ { "both", "Both" }, { TOP, "Top" }, { BOTTOM, "Bottom" } }) do
+        local b = SmallButton(where, nil, 56, 21, "light")
+        b:SetPoint("RIGHT", -6 - (3 - i) * 58, 0)
+        b.label:ClearAllPoints()
+        b.label:SetPoint("CENTER")
+        b.label:SetText(choice[2])
+        b.choice = choice[1]
+        b:SetScript("OnClick", function()
+            Click(true)
+            char.rankSlots = choice[1]
+            wipe(hold)
+            RankStep()
+            Go()
+            RefreshRanks()
+        end)
+        RowHelp(b, "Swaps in: " .. SLOT_LABEL[choice[1]],
+            "Choose which slots ranked swap may change. To keep one trinket on for good, use its Lock button above.")
+        ranks.picks[i] = b
     end
-    Button(function() return "Ranked swap: " .. (char.ranked and "On" or "Off") end,
-        "When you use a trinket, the next ready one goes on. The better one comes back when it's ready again. If they're all down, your highest ranked go on. Swaps wait for combat to drop.",
-        function() SetRanked(not char.ranked) end)
-    Button(function() return "Swaps in: " .. SLOT_LABEL[char.rankSlots] end,
-        "Choose which slots ranked swap may change. To keep one trinket on for good, use its Lock button above.",
-        function() char.rankSlots = SLOT_CHOICES[char.rankSlots]; wipe(hold); RankStep(); Go() end)
-    Button(function() return "Close" end, "Close this window.", function() ranks:Hide() end)
+    CloseButton(ranks, function() ranks:Hide() end)
 end
 
 RefreshRanks = function()
@@ -1869,13 +2027,14 @@ RefreshRanks = function()
     end
     for i = n + 1, MAX_SPOTS do ranks.adds[i].id = nil; ranks.adds[i]:Hide() end
     y = y - math.ceil(n / 12) * 32 - 6
-    for _, b in ipairs(ranks.buttons) do
-        b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", 22, y)
-        b.label:SetText(b.getLabel())
-        y = y - 24
-    end
-    ranks:SetHeight(-y + 18)
+    ranks.power:ClearAllPoints()
+    ranks.power:SetPoint("TOPLEFT", 22, y)
+    ranks.power.switch.Set(char.ranked)
+    ranks.where:ClearAllPoints()
+    ranks.where:SetPoint("TOPLEFT", 170, y)
+    ranks.where:SetAlpha(char.ranked and 1 or .55)
+    for _, b in ipairs(ranks.picks) do Tone(b, b.choice == char.rankSlots and "on" or "light") end
+    ranks:SetHeight(-y + 56)
 end
 
 local function ToggleRanks()
