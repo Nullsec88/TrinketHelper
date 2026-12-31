@@ -6,10 +6,12 @@ local TOP, BOTTOM = 13, 14
 local SLOT_NAME = { [TOP] = "top", [BOTTOM] = "bottom" }
 local MAX_SPOTS, COLS = 36, 6
 local SET_NAMES = { "Opener", "Fight", "Escape" }
-local WHITE = "Interface\\Buttons\\WHITE8X8"
-local GLOW = "Interface\\Buttons\\UI-ActionButton-Border"
+local ART = "Interface\\AddOns\\TrinketDeck\\art\\"
+local TITLE_FONT, TEXT_FONT, BOLD_FONT = ART .. "Title.ttf", ART .. "Text.ttf", ART .. "Bold.ttf"
 local EMPTY = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Trinket"
-local GOLD, TEAL, GREY = { 1, .78, .25 }, { .3, .9, .8 }, { .62, .62, .68 }
+local GOLD, TEAL, GREY = { 1, .82, .46 }, { .58, .93, .68 }, { .84, .74, .66 }
+local IVORY, INK, RUBY = { .97, .92, .82 }, { .2, .1, .03 }, { 1, .34, .42 }
+local LEATHER, LEATHER_LIGHT, ENAMEL = { .36, .16, .15 }, { .52, .28, .19 }, { .10, .46, .33 }
 
 local db, char
 local queue = {}            -- [slot] = item id waiting to go on
@@ -26,10 +28,11 @@ local gathering, gatherSteps = false, 0
 local practiceUntil
 local wasStealthed = false
 local bags, order = {}, {}  -- bags[id] = {bag, slot, link, icon, bound}
-local main, bench, options, ranks, rankButton, status, minimapButton, keyCatcher
+local main, case, bench, options, ranks, rankButton, status, minimapButton, keyCatcher
 local equipped, spots, setButtons = {}, {}, {}
 local hovered, binding = nil, false
 local layoutPending, keysPending, shownPending = false, false, false
+local ApplyMotion
 local Refresh, Process, ApplyLayout, ApplyKeys, RefreshOptions, StartWorker, RankStep, RefreshRanks
 
 ---------------------------------------------------------------- helpers
@@ -141,7 +144,6 @@ local function FinishSlot(slot)
     ClearSlot(slot)
     tries = 0
     Say(ItemName(id) .. " is on (" .. SLOT_NAME[slot] .. ").", TEAL)
-    if equipped[slot] then equipped[slot].flash:Stop(); equipped[slot].flash:Play() end
     if char.bag then gathering, gatherSteps = true, 0 end
 end
 
@@ -555,28 +557,222 @@ end
 
 ---------------------------------------------------------------- drawing
 
-local function Fill(parent, layer, r, g, b, a)
-    local t = parent:CreateTexture(nil, layer)
-    t:SetTexture(WHITE)
-    t:SetVertexColor(r, g, b, a)
+-- The look: a jeweler's display case. Walnut and brass outside, quilted velvet
+-- inside, worn trinkets in round brass mounts and spares in velvet pockets.
+
+local function Art(parent, layer, file, sub, margin)
+    local t = parent:CreateTexture(nil, layer, nil, sub or 0)
+    t:SetTexture(ART .. file)
+    if margin then t:SetTextureSliceMargins(margin, margin, margin, margin) end
     return t
 end
 
-local function Panel(frame)
-    local edge = Fill(frame, "BACKGROUND", .32, .26, .14, .95)
-    edge:SetAllPoints()
-    local body = frame:CreateTexture(nil, "BORDER")
-    body:SetTexture(WHITE)
-    body:SetPoint("TOPLEFT", 1, -1)
-    body:SetPoint("BOTTOMRIGHT", -1, 1)
-    body:SetGradient("VERTICAL", CreateColor(.04, .04, .06, .95), CreateColor(.10, .10, .14, .95))
+local function Shape(parent, region, file)
+    local mask = parent:CreateMaskTexture()
+    mask:SetTexture(ART .. file, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetAllPoints(region)
+    return mask
 end
 
-local function Text(parent, size, flags)
+-- Draws the wood, brass and velvet behind everything in a frame.
+local function Panel(frame)
+    local velvet = frame:CreateTexture(nil, "BACKGROUND")
+    velvet:SetTexture(ART .. "velvet", "REPEAT", "REPEAT")
+    velvet:SetHorizTile(true)
+    velvet:SetVertTile(true)
+    velvet:SetPoint("TOPLEFT", 9, -9)
+    velvet:SetPoint("BOTTOMRIGHT", -9, 9)
+    local shade = Art(frame, "BACKGROUND", "shade", 1)
+    shade:SetAllPoints(velvet)
+    frame.light = Art(frame, "BACKGROUND", "glow", 2)
+    frame.light:SetBlendMode("ADD")
+    frame.light:SetVertexColor(1, .62, .3)
+    frame.light:SetPoint("TOPLEFT", velvet)
+    frame.light:SetPoint("BOTTOMRIGHT", velvet)
+    frame.light:SetAlpha(.16)
+    local wood = Art(frame, "BORDER", "case", 0, 40)
+    wood:SetAllPoints()
+end
+
+local function Text(parent, size, flags, face)
     local f = parent:CreateFontString(nil, "OVERLAY")
-    f:SetFont(STANDARD_TEXT_FONT, size, flags or "")
+    face = face or (flags and BOLD_FONT or TEXT_FONT)
+    if f:SetFont(face, size + 2, flags or "") == false then
+        f:SetFont(STANDARD_TEXT_FONT, size, flags or "")
+    end
     f:SetShadowOffset(1, -1)
     return f
+end
+
+---------------------------------------------------------------- motion
+
+-- Adds one step to an animation. Each step is {kind, seconds, options}.
+local function Step(group, kind, seconds, o)
+    o = o or {}
+    local a = group:CreateAnimation(kind)
+    a:SetDuration(seconds)
+    a:SetOrder(o.order or 1)
+    if o.delay then a:SetStartDelay(o.delay) end
+    a:SetSmoothing(o.smooth or "OUT")
+    if kind == "Alpha" then
+        a:SetFromAlpha(o.from); a:SetToAlpha(o.to)
+    elseif kind == "Scale" then
+        a:SetScaleFrom(o.from, o.fromY or o.from); a:SetScaleTo(o.to, o.toY or o.to)
+        a:SetOrigin(o.origin or "CENTER", 0, 0)
+    elseif kind == "Translation" then
+        a:SetOffset(o.x or 0, o.y or 0)
+    elseif kind == "Rotation" then
+        a:SetDegrees(o.turn); a:SetOrigin("CENTER", 0, 0)
+    end
+    return a
+end
+
+local function Replay(group)
+    if not db.motion then return end
+    group:Stop()
+    group:Play()
+end
+
+-- A band of light sliding across an icon, like turning a gem in the light.
+local function Glint(b) if b.glint then Replay(b.glint) end end
+
+local function AddGlint(b, parent, region, shape, width, height)
+    local t = Art(parent, "OVERLAY", "streak", 3)
+    t:SetBlendMode("ADD")
+    t:SetVertexColor(1, .94, .8)
+    t:SetSize(height, height)
+    t:SetPoint("CENTER", region, "CENTER", -(width + height) / 2, 0)
+    t:SetAlpha(0)
+    t:AddMaskTexture(Shape(parent, region, shape))
+    b.glint = t:CreateAnimationGroup()
+    Step(b.glint, "Alpha", .08, { from = 0, to = .85 })
+    Step(b.glint, "Translation", .6, { x = width + height, smooth = "IN_OUT" })
+    Step(b.glint, "Alpha", .15, { from = .85, to = 0, delay = .45 })
+end
+
+-- A ring of light and a spray of sparks, for a trinket landing in its mount.
+local function Burst(b, color)
+    if not b.sparks or not db.motion then return end
+    b.ring:SetVertexColor(color[1], color[2], color[3])
+    Replay(b.ringOut)
+    for _, spark in ipairs(b.sparks) do
+        spark:SetVertexColor(color[1], color[2], color[3])
+        Replay(spark.out)
+    end
+end
+
+local function AddBurst(b, size)
+    b.ring = Art(b.over, "OVERLAY", "halo", 4)
+    b.ring:SetBlendMode("ADD")
+    b.ring:SetSize(size, size)
+    b.ring:SetPoint("CENTER")
+    b.ring:SetAlpha(0)
+    b.ringOut = b.ring:CreateAnimationGroup()
+    Step(b.ringOut, "Scale", .5, { from = .7, to = 1.6 })
+    Step(b.ringOut, "Alpha", .5, { from = 1, to = 0 })
+    b.sparks = {}
+    for i = 1, 10 do
+        local spark = Art(b.over, "OVERLAY", "spark", 5)
+        local angle = i * math.pi / 5 + .3
+        local near, far = size * .36, size * (i % 2 == 0 and .55 or .36)
+        spark:SetBlendMode("ADD")
+        spark:SetSize(i % 2 == 0 and 11 or 16, i % 2 == 0 and 11 or 16)
+        spark:SetPoint("CENTER", math.cos(angle) * near, math.sin(angle) * near)
+        spark:SetAlpha(0)
+        spark.out = spark:CreateAnimationGroup()
+        Step(spark.out, "Translation", .55, { x = math.cos(angle) * far, y = math.sin(angle) * far })
+        Step(spark.out, "Rotation", .55, { turn = i % 2 == 0 and 90 or -90 })
+        Step(spark.out, "Alpha", .55, { from = 1, to = 0, smooth = "IN" })
+        b.sparks[i] = spark
+    end
+end
+
+-- Trinkets travel between pocket and mount instead of just changing picture.
+local flyers = {}
+local function Fly(icon, from, to, sizeFrom, sizeTo, bend, landed)
+    local x1, y1 = from:GetCenter()
+    local x2, y2 = to:GetCenter()
+    if not x1 or not x2 then return landed() end
+    local f
+    for _, other in ipairs(flyers) do
+        if not other:IsShown() then f = other break end
+    end
+    if not f then
+        f = CreateFrame("Frame", nil, bench)
+        f:SetFrameStrata("HIGH")
+        f.icon = f:CreateTexture(nil, "ARTWORK")
+        f.icon:SetAllPoints()
+        f.icon:SetTexCoord(.07, .93, .07, .93)
+        f.icon:AddMaskTexture(Shape(f, f, "circle"))
+        f.glow = Art(f, "BACKGROUND", "glow")
+        f.glow:SetBlendMode("ADD")
+        f.glow:SetVertexColor(unpack(GOLD))
+        f.glow:SetPoint("TOPLEFT", -14, 14)
+        f.glow:SetPoint("BOTTOMRIGHT", 14, -14)
+        table.insert(flyers, f)
+    end
+    f.icon:SetTexture(icon)
+    local time, dx, dy = 0, x1 - x2, y1 - y2
+    local function Place(k)
+        local size = sizeFrom + (sizeTo - sizeFrom) * k
+        f:SetSize(size, size)
+        f:ClearAllPoints()
+        f:SetPoint("CENTER", to, "CENTER", dx * (1 - k) + math.sin(k * math.pi) * bend, dy * (1 - k))
+    end
+    Place(0)
+    f:Show()
+    f:SetScript("OnUpdate", function(self, dt)
+        time = time + dt
+        local k = math.min(1, time / .36)
+        Place(k * k * (3 - 2 * k))
+        if k == 1 then
+            self:SetScript("OnUpdate", nil)
+            self:Hide()
+            landed()
+        end
+    end)
+end
+
+local function SpotOf(id)
+    for _, b in ipairs(spots) do
+        if b.id == id and b:IsShown() then return b end
+    end
+end
+
+local function PlaySwap(b, old, new)
+    if not db.motion or not main:IsVisible() then return end
+    local out, into = old and SpotOf(old), new and SpotOf(new)
+    if out and bags[old] then
+        Fly(ItemIcon(old), b, out, 48, 32, 18, function() Glint(out) end)
+    end
+    if into then
+        b.landing = (b.landing or 0) + 1
+        local mine = b.landing
+        b.icon:SetAlpha(0)
+        Fly(ItemIcon(new), into, b, 32, 48, -18, function()
+            if b.landing ~= mine then return end
+            b.icon:SetAlpha(1)
+            Burst(b, GOLD)
+            Glint(b)
+        end)
+    elseif new then
+        Burst(b, GOLD)
+        Glint(b)
+    end
+end
+
+-- Windows open like a lid, and their rows follow one after another.
+local function AddOpening(window)
+    window.opening = window:CreateAnimationGroup()
+    Step(window.opening, "Alpha", .16, { from = 0, to = 1 })
+    Step(window.opening, "Scale", .22, { from = .97, fromY = .82, to = 1, toY = 1, origin = "TOP" })
+    window:HookScript("OnShow", function() Replay(window.opening) end)
+end
+
+local function AddCascade(row, i)
+    row.arrive = row:CreateAnimationGroup()
+    Step(row.arrive, "Alpha", .04 + i * .035, { from = 0, to = 0 })
+    Step(row.arrive, "Alpha", .2, { from = 0, to = 1, order = 2 })
 end
 
 local function KeyLabel(name)
@@ -588,65 +784,115 @@ local function KeyLabel(name)
     return ""
 end
 
-local function DressIcon(b, size)
+local function DressIcon(b, size, round)
+    local shape = round and "circle" or "rmask"
+    local inset = round and size * .125 or 3
     b:SetSize(size, size)
-    b.edge = Fill(b, "BACKGROUND", 0, 0, 0, 1)
-    b.edge:SetAllPoints()
+    b.back = Art(b, "BACKGROUND", round and "well" or "pocket", 1)
+    b.back:SetAllPoints()
     b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetPoint("TOPLEFT", 2, -2)
-    b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+    b.icon:SetPoint("TOPLEFT", inset, -inset)
+    b.icon:SetPoint("BOTTOMRIGHT", -inset, inset)
     b.icon:SetTexCoord(.07, .93, .07, .93)
-    local shine = b:CreateTexture(nil, "HIGHLIGHT")
-    shine:SetTexture(WHITE)
-    shine:SetVertexColor(1, 1, 1, .16)
-    shine:SetAllPoints(b.icon)
+    b.icon:AddMaskTexture(Shape(b, b.icon, shape))
+    local shine = Art(b, "HIGHLIGHT", round and "halo" or "pocketlit")
+    shine:SetBlendMode("ADD")
+    shine:SetVertexColor(1, .84, .5)
+    if round then
+        shine:SetPoint("CENTER")
+        shine:SetSize(size * .98, size * .98)
+    else
+        shine:SetAllPoints()
+    end
     b.cooldown = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
     b.cooldown:SetAllPoints(b.icon)
     b.cooldown:EnableMouse(false)
-    -- Labels sit above the cooldown sweep.
+    b.cooldown:SetSwipeTexture(ART .. shape)
+    b.cooldown:SetSwipeColor(.07, .01, .03, .78)
+    b.cooldown:SetUseCircularEdge(round or false)
+    b.cooldown:SetDrawBling(false)
+    b.cooldown:SetCountdownFont(round and "TrinketDeckCountBig" or "TrinketDeckCount")
+    -- Brass, labels and effects sit above the cooldown sweep.
     b.over = CreateFrame("Frame", nil, b)
     b.over:SetAllPoints()
     b.over:SetFrameLevel(b.cooldown:GetFrameLevel() + 2)
     b.over:EnableMouse(false)
+    if round then
+        b.bezel = Art(b.over, "BORDER", "bezel")
+        b.bezel:SetAllPoints()
+        b.glow = Art(b, "BACKGROUND", "glow", -1)
+        b.glow:SetSize(size * 1.75, size * 1.75)
+    else
+        b.glow = Art(b.over, "BORDER", "pocketlit")
+        b.glow:SetSize(size, size)
+    end
     b.key = Text(b.over, 10, "OUTLINE")
     b.key:SetPoint("TOPRIGHT", -2, -2)
-    b.rank = Text(b.over, 11, "OUTLINE")
-    b.rank:SetPoint("TOPLEFT", 2, -2)
-    b.rank:SetTextColor(unpack(GOLD))
-    b.tag = Text(b.over, 9, "OUTLINE")
-    b.tag:SetPoint("BOTTOM", 0, 2)
-    b.glow = b.over:CreateTexture(nil, "OVERLAY")
-    b.glow:SetTexture(GLOW)
+    b.key:SetTextColor(unpack(IVORY))
+    b.badge = Art(b.over, "ARTWORK", "badge")
+    b.badge:SetSize(16, 16)
+    b.badge:SetPoint("TOPLEFT", -4, 4)
+    b.badge:Hide()
+    b.rank = Text(b.over, 10, nil, BOLD_FONT)
+    b.rank:SetPoint("CENTER", b.badge, "CENTER", 0, 0)
+    b.rank:SetTextColor(unpack(INK))
+    b.rank:SetShadowOffset(0, 0)
+    b.tag = Text(b.over, 8, "OUTLINE")
+    b.tag:SetPoint("BOTTOM", 0, 3)
     b.glow:SetBlendMode("ADD")
     b.glow:SetPoint("CENTER")
-    b.glow:SetSize(size * 1.8, size * 1.8)
     b.glow:SetAlpha(0)
     b.pulse = b.glow:CreateAnimationGroup()
     b.pulse:SetLooping("BOUNCE")
-    local p = b.pulse:CreateAnimation("Alpha")
-    p:SetFromAlpha(.25); p:SetToAlpha(1); p:SetDuration(.45)
-    b.white = b.over:CreateTexture(nil, "OVERLAY")
-    b.white:SetTexture(WHITE)
-    b.white:SetAllPoints(b.icon)
-    b.white:SetAlpha(0)
-    b.flash = b.white:CreateAnimationGroup()
-    local f = b.flash:CreateAnimation("Alpha")
-    f:SetFromAlpha(.9); f:SetToAlpha(0); f:SetDuration(.5); f:SetSmoothing("OUT")
+    Step(b.pulse, "Alpha", .7, { from = .25, to = 1, smooth = "IN_OUT" })
+    AddGlint(b, b.over, b.icon, shape, size - inset * 2, size)
+end
+
+local function SetRankBadge(b, rank)
+    b.badge:SetShown(rank ~= nil)
+    b.rank:SetText(rank or "")
 end
 
 local function Pulse(b, on, color)
     if on then
         b.glow:SetVertexColor(color[1], color[2], color[3])
-        if not b.pulse:IsPlaying() then b.pulse:Play() end
-    elseif b.pulse:IsPlaying() then
+        if not db.motion then
+            b.pulse:Stop()
+            b.glow:SetAlpha(.8)
+        elseif not b.pulse:IsPlaying() then
+            b.glow:SetAlpha(.8)
+            b.pulse:Play()
+        end
+    else
         b.pulse:Stop()
         b.glow:SetAlpha(0)
+    end
+end
+
+-- Notices when a real cooldown starts and ends, so both can be shown off.
+local coolEnds = {}
+local function Ready(id)
+    coolEnds[id] = nil
+    for _, b in pairs(equipped) do
+        if Worn(b.slot) == id then Burst(b, TEAL); Glint(b) end
+    end
+    local b = SpotOf(id)
+    if b then Glint(b) end
+end
+
+local function WatchCooldown(b, start, duration)
+    local id = b.slot and Worn(b.slot) or b.id
+    if not id then return end
+    if start and duration and duration > EQUIP_LOCK then
+        if b.slot and not coolEnds[id] and GetTime() - start < 1.5 then Burst(b, RUBY) end
+        coolEnds[id] = start + duration
     end
 end
 
 local function SetCooldown(b, start, duration)
     -- The game may hide timings from add-ons in some fights; never touch those.
     if issecretvalue and (issecretvalue(start) or issecretvalue(duration)) then return end
+    WatchCooldown(b, start, duration)
     if start and duration and duration > 1.5 then
         b.cooldown:SetCooldown(start, duration)
     else
@@ -660,7 +906,7 @@ local function Help(b, build)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         if binding then
             GameTooltip:SetText("Press a key for this button")
-            GameTooltip:AddLine("Right-click clears it. Esc finishes.", .3, .9, .8, true)
+            GameTooltip:AddLine("Right-click clears it. Esc finishes.", .58, .93, .68, true)
         else
             build(self, GameTooltip)
         end
@@ -672,7 +918,7 @@ local function Help(b, build)
     end)
 end
 
-local function Hint(tip, text) tip:AddLine(text, .3, .9, .8, true) end
+local function Hint(tip, text) tip:AddLine(text, .58, .93, .68, true) end
 
 ---------------------------------------------------------------- keys
 
@@ -740,17 +986,60 @@ end
 local function BuildEquipped(slot, x)
     local b = CreateFrame("Button", slot == TOP and "TrinketDeckTop" or "TrinketDeckBottom", main,
         "SecureActionButtonTemplate")
-    DressIcon(b, 50)
-    b:SetPoint("TOPLEFT", x, -24)
+    DressIcon(b, 64, true)
+    b:SetPoint("TOPLEFT", x, -46)
     b.slot = slot
     b.empty = EMPTY
     b:RegisterForClicks("AnyUp", "AnyDown")
     b:SetAttribute("type1", "macro")
     b:SetAttribute("macrotext1", "/use " .. slot)
-    b.next = b.over:CreateTexture(nil, "OVERLAY", nil, 2)
-    b.next:SetSize(24, 24)
-    b.next:SetPoint("BOTTOMRIGHT", 5, -5)
-    b.next:SetTexCoord(.07, .93, .07, .93)
+    -- Gems circling the mount mean another trinket is lined up for it.
+    b.beads = Art(b.over, "ARTWORK", "beads")
+    b.beads:SetSize(78, 78)
+    b.beads:SetPoint("CENTER")
+    b.beads:Hide()
+    b.orbit = b.beads:CreateAnimationGroup()
+    b.orbit:SetLooping("REPEAT")
+    Step(b.orbit, "Rotation", 9, { turn = -360, smooth = "NONE" })
+    b.next = CreateFrame("Frame", nil, b.over)
+    b.next:SetSize(28, 28)
+    b.next:SetPoint("BOTTOMRIGHT", 11, 7)
+    b.next.icon = b.next:CreateTexture(nil, "ARTWORK")
+    b.next.icon:SetPoint("TOPLEFT", 3, -3)
+    b.next.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+    b.next.icon:SetTexCoord(.07, .93, .07, .93)
+    b.next.icon:AddMaskTexture(Shape(b.next, b.next.icon, "circle"))
+    local small = Art(b.next, "OVERLAY", "bezel")
+    small:SetAllPoints()
+    b.next:Hide()
+    b.next.arrive = b.next:CreateAnimationGroup()
+    Step(b.next.arrive, "Scale", .22, { from = 1.7, to = 1 })
+    Step(b.next.arrive, "Alpha", .15, { from = 0, to = 1 })
+    -- Four prongs close over a locked trinket, the way a ring holds its stone.
+    b.prongs = Art(b.over, "ARTWORK", "prongs", 2)
+    b.prongs:SetAllPoints()
+    b.prongs:SetAlpha(0)
+    b.gripOn = b.prongs:CreateAnimationGroup()
+    Step(b.gripOn, "Scale", .24, { from = 1.45, to = 1, smooth = "IN" })
+    Step(b.gripOn, "Rotation", .24, { turn = -20 })
+    Step(b.gripOn, "Alpha", .14, { from = 0, to = 1 })
+    b.gripOff = b.prongs:CreateAnimationGroup()
+    Step(b.gripOff, "Scale", .24, { from = 1, to = 1.45 })
+    Step(b.gripOff, "Alpha", .24, { from = 1, to = 0 })
+    b.plaque = Art(b.over, "OVERLAY", "tag", -2)
+    b.plaque:SetTextureSliceMargins(8, 6, 8, 6)
+    b.plaque:SetSize(48, 14)
+    b.plaque:SetPoint("BOTTOM", 0, -7)
+    b.tag:SetFont(BOLD_FONT, 10, "")
+    b.tag:SetShadowColor(1, .92, .7, .6)
+    b.tag:SetShadowOffset(0, -1)
+    b.tag:ClearAllPoints()
+    b.tag:SetPoint("CENTER", b.plaque, "CENTER", 0, 0)
+    b.badge:ClearAllPoints()
+    b.badge:SetPoint("TOPRIGHT", 0, 0)
+    b.key:ClearAllPoints()
+    b.key:SetPoint("BOTTOM", b.plaque, "TOP", 0, 1)
+    AddBurst(b, 64)
     b:HookScript("PostClick", function(self, button, down)
         if down or BindingClick(self, button) then return end
         if button ~= "RightButton" then return end
@@ -785,30 +1074,19 @@ local function BuildEquipped(slot, x)
             Hint(tip, "Right-click: let ranked swap choose again")
         end
     end)
-    b.rank:ClearAllPoints()
-    b.rank:SetPoint("LEFT", 3, 0)
-
     -- The padlock is an ordinary button on top, so it works in combat too.
     local lock = CreateFrame("Button", nil, b)
     b.lock = lock
-    lock:SetSize(18, 18)
-    lock:SetPoint("TOPLEFT", -3, 3)
+    lock:SetSize(20, 20)
+    lock:SetPoint("TOPLEFT", -3, 2)
     lock:SetFrameLevel(b.over:GetFrameLevel() + 2)
-    lock.back = Fill(lock, "BACKGROUND", .05, .05, .07, .9)
-    lock.back:SetAllPoints()
-    -- Drawn from plain shapes: a body, and a shackle that lifts when open.
-    lock.body = Fill(lock, "ARTWORK", 1, 1, 1, 1)
-    lock.body:SetSize(10, 7)
-    lock.body:SetPoint("BOTTOM", 0, 3)
-    lock.bar = Fill(lock, "ARTWORK", 1, 1, 1, 1)
-    lock.bar:SetSize(8, 2)
-    lock.bar:SetPoint("BOTTOM", lock.body, "TOP", 0, 3)
-    lock.left = Fill(lock, "ARTWORK", 1, 1, 1, 1)
-    lock.left:SetSize(2, 4)
-    lock.left:SetPoint("BOTTOMLEFT", lock.body, "TOPLEFT", 1, 0)
-    lock.right = Fill(lock, "ARTWORK", 1, 1, 1, 1)
-    lock.right:SetSize(2, 4)
-    lock.right:SetPoint("BOTTOMRIGHT", lock.body, "TOPRIGHT", -1, 0)
+    lock.art = Art(lock, "ARTWORK", "lockoff")
+    lock.art:SetAllPoints()
+    local lit = Art(lock, "HIGHLIGHT", "glow")
+    lit:SetBlendMode("ADD")
+    lit:SetVertexColor(1, .8, .4)
+    lit:SetPoint("TOPLEFT", -6, 6)
+    lit:SetPoint("BOTTOMRIGHT", 6, -6)
     lock:RegisterForClicks("AnyUp")
     lock:SetScript("OnClick", function() ToggleLock(slot) end)
     lock:SetScript("OnEnter", function(self)
@@ -830,8 +1108,8 @@ end
 
 local function BuildSpot(index)
     local b = CreateFrame("Button", "TrinketDeckSpot" .. index, bench)
-    DressIcon(b, 34)
-    b:SetPoint("TOPLEFT", 8 + ((index - 1) % COLS) * 37, -6 - math.floor((index - 1) / COLS) * 37)
+    DressIcon(b, 36)
+    b:SetPoint("TOPLEFT", 19 + ((index - 1) % COLS) * 41, -15 - math.floor((index - 1) / COLS) * 41)
     b:RegisterForClicks("AnyUp")
     b:RegisterForDrag("LeftButton")
     b:SetScript("OnClick", function(self, button)
@@ -874,32 +1152,38 @@ end
 local function SmallButton(parent, name, width, height)
     local b = CreateFrame("Button", name, parent)
     b:SetSize(width, height)
-    b.back = Fill(b, "BACKGROUND", .2, .19, .24, 1)
+    b.back = Art(b, "BACKGROUND", "btn", 0, 8)
     b.back:SetAllPoints()
-    local hi = b:CreateTexture(nil, "HIGHLIGHT")
-    hi:SetTexture(WHITE)
-    hi:SetVertexColor(1, .78, .25, .22)
+    b.back:SetVertexColor(unpack(LEATHER))
+    local edge = Art(b, "BORDER", "btnedge", 0, 8)
+    edge:SetAllPoints()
+    local hi = Art(b, "HIGHLIGHT", "btn", 0, 8)
+    hi:SetBlendMode("ADD")
+    hi:SetVertexColor(1, .72, .36, .28)
     hi:SetAllPoints()
+    b:SetScript("OnMouseDown", function() b.back:SetAlpha(.55) end)
+    b:SetScript("OnMouseUp", function() b.back:SetAlpha(1) end)
     b.label = Text(b, 11)
     b.label:SetPoint("LEFT", 6, 0)
-    b.label:SetTextColor(.95, .93, .88)
+    b.label:SetTextColor(unpack(IVORY))
     b:RegisterForClicks("AnyUp")
     return b
 end
 
 local function BuildSet(index)
-    local b = SmallButton(main, "TrinketDeckSet" .. index, 106, 16)
-    b:SetPoint("TOPLEFT", 122, -24 - (index - 1) * 17)
+    local b = SmallButton(main, "TrinketDeckSet" .. index, 98, 21)
+    b:SetPoint("TOPLEFT", 165, -46 - (index - 1) * 23)
     b.minis = {}
     for i = 1, 2 do
         local t = b:CreateTexture(nil, "ARTWORK")
-        t:SetSize(14, 14)
-        t:SetPoint("RIGHT", -1 - (2 - i) * 15, 0)
+        t:SetSize(16, 16)
+        t:SetPoint("RIGHT", -4 - (2 - i) * 17, 0)
         t:SetTexCoord(.07, .93, .07, .93)
+        t:AddMaskTexture(Shape(b, t, "circle"))
         b.minis[i] = t
     end
     b.key = Text(b, 9, "OUTLINE")
-    b.key:SetPoint("RIGHT", -34, 0)
+    b.key:SetPoint("RIGHT", -39, 0)
     b:SetScript("OnClick", function(self, button)
         if BindingClick(self, button) then return end
         if button == "LeftButton" then
@@ -935,29 +1219,31 @@ end
 
 local function BuildOptions()
     options = CreateFrame("Frame", "TrinketDeckOptions", UIParent)
-    options:SetSize(236, 250)
+    options:SetSize(272, 250)
     options:SetPoint("TOPLEFT", main, "TOPRIGHT", 6, 0)
     options:SetFrameStrata("DIALOG")
     options:SetClampedToScreen(true)
     options:EnableMouse(true)
     Panel(options)
     options:Hide()
-    local title = Text(options, 12)
-    title:SetPoint("TOPLEFT", 10, -9)
+    AddOpening(options)
+    local title = Text(options, 13, nil, TITLE_FONT)
+    title:SetPoint("TOPLEFT", 23, -21)
     title:SetText("Trinket Deck settings")
     title:SetTextColor(unpack(GOLD))
     options.rows = {}
-    local y = -30
+    local y = -45
     local function Row(label, help, onClick)
-        local b = SmallButton(options, nil, 216, 20)
-        b:SetPoint("TOPLEFT", 10, y)
-        y = y - 23
+        local b = SmallButton(options, nil, 228, 22)
+        b:SetPoint("TOPLEFT", 22, y)
+        y = y - 25
+        AddCascade(b, #options.rows)
         b.getLabel = label
         b:SetScript("OnClick", function() onClick(); Click(true); RefreshOptions(); Refresh() end)
         b:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(label())
-            GameTooltip:AddLine(help, .3, .9, .8, true)
+            GameTooltip:AddLine(help, .58, .93, .68, true)
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1004,11 +1290,18 @@ local function BuildOptions()
     Row(function() return "Sounds: " .. (db.sound and "On" or "Off") end,
         "Small click sounds when you line up or cancel a swap.",
         function() db.sound = not db.sound end)
+    Row(function() return "Animations: " .. (db.motion and "On" or "Off") end,
+        "Trinkets gliding into place, sparks, glints and flickering light. Turn this off for a still panel.",
+        function() db.motion = not db.motion; ApplyMotion() end)
     Row(function() return "Close" end, "Close these settings.",
         function()
             if binding then SetBinding(false) end
             options:Hide()
         end)
+    options:SetHeight(-y + 18)
+    options:HookScript("OnShow", function()
+        for _, b in ipairs(options.rows) do Replay(b.arrive) end
+    end)
 end
 
 RefreshOptions = function()
@@ -1041,7 +1334,7 @@ local function RowHelp(b, title, text)
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(type(title) == "function" and title() or title)
-        GameTooltip:AddLine(text, .3, .9, .8, true)
+        GameTooltip:AddLine(text, .58, .93, .68, true)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1049,18 +1342,24 @@ end
 
 local function BuildRankRow(i)
     local row = SmallButton(ranks, nil, 400, 24)
-    row:SetPoint("TOPLEFT", 10, -60 - (i - 1) * 26)
+    row:SetPoint("TOPLEFT", 22, -72 - (i - 1) * 26)
+    AddCascade(row, i)
     row.index = i
-    row.number = Text(row, 12, "OUTLINE")
-    row.number:SetPoint("LEFT", 5, 0)
+    local badge = Art(row, "ARTWORK", "badge")
+    badge:SetSize(18, 18)
+    badge:SetPoint("LEFT", 3, 0)
+    row.number = Text(row, 10, nil, BOLD_FONT)
+    row.number:SetPoint("CENTER", badge, "CENTER", 0, 0)
     row.number:SetText(i)
-    row.number:SetTextColor(unpack(GOLD))
+    row.number:SetTextColor(unpack(INK))
+    row.number:SetShadowOffset(0, 0)
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(20, 20)
-    row.icon:SetPoint("LEFT", 22, 0)
+    row.icon:SetPoint("LEFT", 24, 0)
     row.icon:SetTexCoord(.07, .93, .07, .93)
+    row.icon:AddMaskTexture(Shape(row, row.icon, "rmask"))
     row.label:ClearAllPoints()
-    row.label:SetPoint("LEFT", 47, 0)
+    row.label:SetPoint("LEFT", 50, 0)
     row.label:SetWidth(130)
     row.label:SetJustifyH("LEFT")
     row.label:SetWordWrap(false)
@@ -1069,7 +1368,7 @@ local function BuildRankRow(i)
     local function Small(text, width, right, onClick)
         local b = SmallButton(row, nil, width, 18)
         b:SetPoint("RIGHT", right, 0)
-        b.back:SetVertexColor(.3, .28, .34)
+        b.back:SetVertexColor(unpack(LEATHER_LIGHT))
         b.label:ClearAllPoints()
         b.label:SetPoint("CENTER")
         b.label:SetText(text)
@@ -1147,7 +1446,7 @@ end
 
 local function BuildRanks()
     ranks = CreateFrame("Frame", "TrinketDeckRanks", UIParent)
-    ranks:SetSize(420, 200)
+    ranks:SetSize(444, 200)
     ranks:SetPoint("TOPLEFT", main, "TOPRIGHT", 6, 0)
     ranks:SetFrameStrata("DIALOG")
     ranks:SetClampedToScreen(true)
@@ -1155,17 +1454,18 @@ local function BuildRanks()
     Panel(ranks)
     ranks:Hide()
     ranks.rows, ranks.adds, ranks.buttons = {}, {}, {}
-    local title = Text(ranks, 12)
-    title:SetPoint("TOPLEFT", 10, -9)
+    AddOpening(ranks)
+    local title = Text(ranks, 13, nil, TITLE_FONT)
+    title:SetPoint("TOPLEFT", 23, -20)
     title:SetText("Ranked Trinket Swap")
     title:SetTextColor(unpack(GOLD))
     local sub = Text(ranks, 10)
-    sub:SetPoint("TOPLEFT", 10, -27)
+    sub:SetPoint("TOPLEFT", 23, -39)
     sub:SetText("Wears the highest trinkets that are ready. Swaps wait until you're out of combat.")
     sub:SetTextColor(unpack(GREY))
     for i = 1, MAX_RANKS do BuildRankRow(i) end
     ranks.keepTitle = Text(ranks, 10)
-    ranks.keepTitle:SetPoint("BOTTOM", ranks.rows[1].keep, "TOP", 0, 6)
+    ranks.keepTitle:SetPoint("BOTTOM", ranks.rows[1].keep, "TOP", 0, 4)
     ranks.keepTitle:SetText("Keep on")
     ranks.keepTitle:SetTextColor(unpack(GREY))
     ranks.addTitle = Text(ranks, 10)
@@ -1185,6 +1485,9 @@ local function BuildRanks()
         "Choose which slots ranked swap may change. To keep one trinket on for good, use its Lock button above.",
         function() char.rankSlots = SLOT_CHOICES[char.rankSlots]; wipe(hold); RankStep(); Go() end)
     Button(function() return "Close" end, "Close this window.", function() ranks:Hide() end)
+    ranks:HookScript("OnShow", function()
+        for _, row in ipairs(ranks.rows) do Replay(row.arrive) end
+    end)
 end
 
 RefreshRanks = function()
@@ -1198,11 +1501,11 @@ RefreshRanks = function()
             row.up:SetAlpha(i > 1 and 1 or .3)
             row.down:SetAlpha(i < #char.rank and 1 or .3)
             local slot = LockedSlot(id)
-            row.lock.label:SetText(slot == TOP and "Top" or slot == BOTTOM and "Bottom" or "Lock")
-            row.lock.label:SetTextColor(unpack(slot and TEAL or { .95, .93, .88 }))
-            if slot then row.lock.back:SetVertexColor(.12, .36, .33) else row.lock.back:SetVertexColor(.3, .28, .34) end
+            row.lock.label:SetText(slot == TOP and "Top" or slot == BOTTOM and "Bot" or "Lock")
+            row.lock.label:SetTextColor(unpack(slot and TEAL or IVORY))
+            if slot then row.lock.back:SetVertexColor(unpack(ENAMEL)) else row.lock.back:SetVertexColor(unpack(LEATHER_LIGHT)) end
             row.keep.label:SetText(KeepTime(id) .. " sec")
-            row.keep.label:SetTextColor(unpack(char.keep[id] and GOLD or { .95, .93, .88 }))
+            row.keep.label:SetTextColor(unpack(char.keep[id] and GOLD or IVORY))
             local _, left = CooldownOf(id)
             local on = Worn(TOP) == id or Worn(BOTTOM) == id
             if not Owned(id) then
@@ -1215,9 +1518,9 @@ RefreshRanks = function()
         end
     end
     ranks.keepTitle:SetShown(#char.rank > 0)
-    local y = -60 - #char.rank * 26 - 4
+    local y = -72 - #char.rank * 26 - 4
     ranks.addTitle:ClearAllPoints()
-    ranks.addTitle:SetPoint("TOPLEFT", 10, y)
+    ranks.addTitle:SetPoint("TOPLEFT", 23, y)
     ranks.addTitle:SetText(#char.rank == 0 and "Click your best trinket first, then the next best:" or "Click to add:")
     y = y - 16
     local n = 0
@@ -1228,7 +1531,7 @@ RefreshRanks = function()
             b.id = id
             b.icon:SetTexture(ItemIcon(id))
             b:ClearAllPoints()
-            b:SetPoint("TOPLEFT", 10 + ((n - 1) % 12) * 33, y - math.floor((n - 1) / 12) * 32)
+            b:SetPoint("TOPLEFT", 23 + ((n - 1) % 12) * 33, y - math.floor((n - 1) / 12) * 32)
             b:Show()
         end
     end
@@ -1236,11 +1539,11 @@ RefreshRanks = function()
     y = y - math.ceil(n / 12) * 32 - 6
     for _, b in ipairs(ranks.buttons) do
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", 10, y)
+        b:SetPoint("TOPLEFT", 22, y)
         b.label:SetText(b.getLabel())
-        y = y - 23
+        y = y - 24
     end
-    ranks:SetHeight(-y + 6)
+    ranks:SetHeight(-y + 18)
 end
 
 local function ToggleRanks()
@@ -1307,10 +1610,9 @@ local function BuildMinimap()
     b:SetFrameStrata("MEDIUM")
     b:SetFrameLevel(8)
     local icon = b:CreateTexture(nil, "BACKGROUND")
-    icon:SetTexture("Interface\\Icons\\INV_Misc_Bag_10")
-    icon:SetSize(20, 20)
+    icon:SetTexture(ART .. "icon")
+    icon:SetSize(21, 21)
     icon:SetPoint("CENTER", 0, 1)
-    icon:SetTexCoord(.08, .92, .08, .92)
     local ring = b:CreateTexture(nil, "OVERLAY")
     ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
     ring:SetSize(53, 53)
@@ -1347,18 +1649,54 @@ local function BuildMinimap()
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
+ApplyMotion = function()
+    if db.motion then
+        case.flicker:Play()
+    else
+        case.flicker:Stop()
+        for _, f in ipairs(flyers) do
+            f:Hide()
+            f:SetScript("OnUpdate", nil)
+        end
+        for _, b in pairs(equipped) do b.icon:SetAlpha(1); b.orbit:Stop() end
+        rankButton.breathe:Stop()
+    end
+    Refresh()
+end
+
 local function Build()
+    for name, size in pairs({ TrinketDeckCountBig = 20, TrinketDeckCount = 14 }) do
+        local font = CreateFont(name)
+        if font:SetFont(BOLD_FONT, size, "OUTLINE") == false then font:SetFont(STANDARD_TEXT_FONT, size - 2, "OUTLINE") end
+    end
     main = CreateFrame("Frame", "TrinketDeckFrame", UIParent)
-    main:SetSize(236, 80)
+    main:SetSize(280, 120)
     main:SetMovable(true)
     main:SetClampedToScreen(true)
     main:EnableMouse(true)
-    Panel(main)
+
+    -- One case drawn behind both the mounts and the pockets.
+    bench = CreateFrame("Frame", nil, main)
+    bench:SetPoint("TOPLEFT", main, "BOTTOMLEFT", 0, 0)
+    bench:SetSize(280, 80)
+    bench:EnableMouse(true)
+    case = CreateFrame("Frame", nil, main)
+    case:SetPoint("TOPLEFT", main)
+    case:SetPoint("BOTTOMRIGHT", bench)
+    case:SetFrameLevel(main:GetFrameLevel())
+    Panel(case)
+    case.flicker = case.light:CreateAnimationGroup()
+    case.flicker:SetLooping("BOUNCE")
+    Step(case.flicker, "Alpha", 2.6, { from = .10, to = .26, smooth = "IN_OUT" })
 
     local bar = CreateFrame("Frame", nil, main)
-    bar:SetPoint("TOPLEFT")
-    bar:SetPoint("TOPRIGHT", -148, 0)
-    bar:SetHeight(20)
+    bar:SetPoint("TOPLEFT", 12, -8)
+    bar:SetPoint("TOPRIGHT", -134, -8)
+    bar:SetHeight(32)
+    local plate = Art(bar, "ARTWORK", "plate")
+    plate:SetTextureSliceMargins(16, 10, 16, 10)
+    plate:SetSize(116, 25)
+    plate:SetPoint("LEFT", 5, -1)
     bar:EnableMouse(true)
     bar:RegisterForDrag("LeftButton")
     bar:SetScript("OnDragStart", function()
@@ -1368,23 +1706,46 @@ local function Build()
         main:StartMoving()
     end)
     bar:SetScript("OnDragStop", StopMoving)
-    main.title = Text(bar, 11)
-    main.title:SetPoint("LEFT", 9, 0)
+    main.title = Text(bar, 10, nil, TITLE_FONT)
+    main.title:SetPoint("CENTER", plate, "CENTER", 0, 0)
+    main.title:SetShadowColor(1, .92, .7, .7)
+    main.title:SetShadowOffset(0, -1)
+    AddGlint(main, bar, plate, "rmask", 112, 25)
 
-    local gear = SmallButton(main, nil, 58, 16)
-    gear:SetPoint("TOPRIGHT", -8, -4)
-    gear.label:SetText("Settings")
+    local gear = CreateFrame("Button", nil, main)
+    gear:SetSize(22, 22)
+    gear:SetPoint("TOPRIGHT", -17, -14)
+    local cog = Art(gear, "ARTWORK", "gear")
+    cog:SetAllPoints()
+    gear.turn = cog:CreateAnimationGroup()
+    gear.turn:SetLooping("REPEAT")
+    Step(gear.turn, "Rotation", 4, { turn = -360, smooth = "NONE" })
     gear:SetScript("OnClick", ToggleOptions)
     gear:SetScript("OnEnter", function(self)
+        Replay(gear.turn)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText("Settings")
         Hint(GameTooltip, "Stealth swaps, keys, trinket bag, practice, size")
         GameTooltip:Show()
     end)
-    gear:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    gear:SetScript("OnLeave", function() gear.turn:Stop(); GameTooltip:Hide() end)
 
-    rankButton = SmallButton(main, "TrinketDeckRanked", 74, 16)
-    rankButton:SetPoint("TOPRIGHT", -70, -4)
+    rankButton = SmallButton(main, "TrinketDeckRanked", 86, 21)
+    rankButton:SetPoint("TOPRIGHT", -45, -15)
+    rankButton.label:ClearAllPoints()
+    rankButton.label:SetPoint("LEFT", 21, 0)
+    rankButton.gem = Art(rankButton, "ARTWORK", "gem")
+    rankButton.gem:SetSize(15, 15)
+    rankButton.gem:SetPoint("LEFT", 4, 0)
+    rankButton.halo = Art(rankButton, "OVERLAY", "glow")
+    rankButton.halo:SetBlendMode("ADD")
+    rankButton.halo:SetVertexColor(.3, 1, .6)
+    rankButton.halo:SetSize(34, 34)
+    rankButton.halo:SetPoint("CENTER", rankButton.gem)
+    rankButton.halo:SetAlpha(0)
+    rankButton.breathe = rankButton.halo:CreateAnimationGroup()
+    rankButton.breathe:SetLooping("BOUNCE")
+    Step(rankButton.breathe, "Alpha", 1.4, { from = .2, to = .75, smooth = "IN_OUT" })
     rankButton:SetScript("OnClick", function(self, button)
         if BindingClick(self, button) then return end
         if button == "RightButton" then return ToggleRanks() end
@@ -1400,19 +1761,17 @@ local function Build()
         Hint(tip, "Right-click: set the order")
     end)
 
-    BuildEquipped(TOP, 8)
-    BuildEquipped(BOTTOM, 64)
+    BuildEquipped(TOP, 17)
+    BuildEquipped(BOTTOM, 90)
     for i = 1, #SET_NAMES do BuildSet(i) end
 
-    bench = CreateFrame("Frame", nil, main)
-    bench:SetPoint("TOPLEFT", main, "BOTTOMLEFT", 0, 1)
-    bench:SetSize(236, 60)
-    bench:EnableMouse(true)
-    Panel(bench)
+    local rule = Art(bench, "ARTWORK", "rule")
+    rule:SetSize(244, 14)
+    rule:SetPoint("TOP", 0, 2)
     for i = 1, MAX_SPOTS do BuildSpot(i) end
     status = Text(bench, 10)
-    status:SetPoint("BOTTOMLEFT", 8, 6)
-    status:SetPoint("BOTTOMRIGHT", -8, 6)
+    status:SetPoint("BOTTOMLEFT", 20, 17)
+    status:SetPoint("BOTTOMRIGHT", -20, 17)
     status:SetJustifyH("LEFT")
     status:SetWordWrap(false)
     status.untilTime = 0
@@ -1431,15 +1790,35 @@ local function Build()
     BuildRanks()
     BuildMinimap()
     ApplyLayout()
+    ApplyMotion()
     main:SetShown(db.shown)
 
-    local elapsed = 0
+    local elapsed, nextShimmer, nextSparkle, ember = 0, 3, 2, 0
     main:SetScript("OnUpdate", function(_, dt)
         elapsed = elapsed + dt
         if elapsed < .2 then return end
         elapsed = 0
+        local now = GetTime()
+        for id, ends in pairs(coolEnds) do
+            if now >= ends then Ready(id) end
+        end
+        -- Candlelight turns to embers in a fight.
+        local want = InFight() and 1 or 0
+        if ember ~= want then
+            ember = db.motion and ember + math.max(-.12, math.min(.12, want - ember)) or want
+            case.light:SetVertexColor(1, .62 - .44 * ember, .3 - .16 * ember)
+        end
+        if now > nextShimmer then
+            nextShimmer = now + 8
+            Glint(main)
+        end
+        if now > nextSparkle then
+            nextSparkle = now + 3 + math.random() * 3
+            local b = spots[math.random(math.max(1, math.min(#order, MAX_SPOTS)))]
+            if b.id and bags[b.id] and not coolEnds[b.id] then Glint(b) end
+        end
         if practiceUntil then
-            main.title:SetText("PRACTICE " .. math.max(0, math.ceil(practiceUntil - GetTime())))
+            main.title:SetText("Practice " .. math.max(0, math.ceil(practiceUntil - GetTime())))
         end
         if status.untilTime > 0 and GetTime() > status.untilTime then
             status.untilTime = 0
@@ -1469,26 +1848,50 @@ end
 Refresh = function()
     if not main then return end
     local fight = InFight()
-    if not practiceUntil then main.title:SetText(fight and "IN COMBAT" or "TRINKETS") end
-    if fight then main.title:SetTextColor(1, .4, .32) else main.title:SetTextColor(unpack(GOLD)) end
+    if not practiceUntil then main.title:SetText(fight and "In Combat" or "Trinkets") end
+    if fight then main.title:SetTextColor(.55, .04, .06) else main.title:SetTextColor(unpack(INK)) end
 
+    local changes
     for slot, b in pairs(equipped) do
         local id = Worn(slot)
         b.icon:SetTexture(ItemIcon(id))
         b.key:SetText(KeyLabel(b:GetName()))
+        b.icon:SetShown(id ~= nil)
+        if b.shownId ~= nil and b.shownId ~= (id or 0) then
+            changes = changes or {}
+            table.insert(changes, { b, b.shownId ~= 0 and b.shownId or nil, id })
+        end
+        b.shownId = id or 0
         local held = char.ranked and hold[slot] and Managed(slot) and hold[slot].id == id
         local locked = Locked(slot)
         b.tag:SetText(locked and locked == id and "LOCKED" or held and "HELD" or slot == TOP and "TOP" or "BOTTOM")
-        b.tag:SetTextColor(unpack((locked or held) and TEAL or { 1, 1, 1 }))
-        b.rank:SetText(char.ranked and id and RankOf(id) or "")
+        b.tag:SetTextColor(unpack(INK))
+        SetRankBadge(b, char.ranked and id and RankOf(id) or nil)
         local waiting = queue[slot]
-        b.next:SetShown(waiting ~= nil)
-        if waiting then b.next:SetTexture(ItemIcon(waiting)) end
-        b.edge:SetVertexColor(unpack(waiting and GOLD or locked and TEAL or { .45, .42, .36 }))
-        for _, part in ipairs({ "body", "bar", "left", "right" }) do
-            b.lock[part]:SetVertexColor(unpack(locked and TEAL or { .55, .55, .6 }))
+        if waiting then b.next.icon:SetTexture(ItemIcon(waiting)) end
+        if b.waitingId ~= waiting then
+            b.waitingId = waiting
+            b.next:SetShown(waiting ~= nil)
+            b.beads:SetShown(waiting ~= nil)
+            if waiting then
+                Replay(b.next.arrive)
+                if db.motion then b.orbit:Play() end
+            else
+                b.orbit:Stop()
+            end
         end
-        b.lock.right:SetShown(locked and true or false)
+        if b.gripped ~= (locked ~= nil) then
+            local first = b.gripped == nil
+            b.gripped = locked ~= nil
+            b.lock.art:SetTexture(ART .. (locked and "lockon" or "lockoff"))
+            b.prongs:SetAlpha(locked and 1 or 0)
+            b.gripOn:Stop()
+            b.gripOff:Stop()
+            if not first then
+                Replay(locked and b.gripOn or b.gripOff)
+                if locked then Glint(b) end
+            end
+        end
         Pulse(b, waiting ~= nil, GOLD)
     end
 
@@ -1502,22 +1905,28 @@ Refresh = function()
             local waiting = queue[TOP] == id and TOP or queue[BOTTOM] == id and BOTTOM
             b.icon:SetTexture(ItemIcon(id))
             b.icon:SetDesaturated(worn and not bags[id] or false)
-            b.icon:SetAlpha(worn and not bags[id] and .45 or 1)
+            b.icon:SetAlpha(worn and not bags[id] and .3 or 1)
             b.key:SetText(KeyLabel(b:GetName()))
-            b.rank:SetText(char.ranked and RankOf(id) or "")
+            SetRankBadge(b, char.ranked and RankOf(id) or nil)
             local mark = waiting or worn
             b.tag:SetText(mark == TOP and "TOP" or mark == BOTTOM and "BOT" or "")
             b.tag:SetTextColor(unpack(waiting and GOLD or GREY))
-            b.edge:SetVertexColor(unpack(waiting and GOLD or { .25, .25, .3 }))
             Pulse(b, waiting and true or false, GOLD)
         else
             Pulse(b, false)
         end
     end
-    bench:SetHeight(math.max(1, math.ceil(count / COLS)) * 37 + 28)
+    bench:SetHeight(math.max(1, math.ceil(count / COLS)) * 41 + 45)
 
-    rankButton.label:SetText(char.ranked and "Ranked: On" or "Ranked: Off")
-    if char.ranked then rankButton.back:SetVertexColor(.12, .36, .33) else rankButton.back:SetVertexColor(.2, .19, .24) end
+    rankButton.label:SetText(char.ranked and "Ranked on" or "Ranked off")
+    rankButton.gem:SetVertexColor(unpack(char.ranked and { .35, 1, .62 } or { .62, .5, .46 }))
+    if char.ranked and db.motion then
+        if not rankButton.breathe:IsPlaying() then rankButton.breathe:Play() end
+    else
+        rankButton.breathe:Stop()
+    end
+    rankButton.halo:SetAlpha(char.ranked and .4 or 0)
+    if char.ranked then rankButton.back:SetVertexColor(unpack(ENAMEL)) else rankButton.back:SetVertexColor(unpack(LEATHER)) end
     RefreshRanks()
 
     for i, b in ipairs(setButtons) do
@@ -1531,7 +1940,7 @@ Refresh = function()
             if set and set[slot] then b.minis[n]:SetTexture(ItemIcon(set[slot])) end
             if set and set[slot] and Worn(slot) ~= set[slot] then on = false end
         end
-        if on then b.back:SetVertexColor(.12, .36, .33) else b.back:SetVertexColor(.2, .19, .24) end
+        if on then b.back:SetVertexColor(unpack(ENAMEL)) else b.back:SetVertexColor(unpack(LEATHER)) end
     end
 
     if status.untilTime == 0 then
@@ -1545,6 +1954,7 @@ Refresh = function()
         end
     end
     RefreshCooldowns()
+    for _, change in ipairs(changes or {}) do PlaySwap(change[1], change[2], change[3]) end
 end
 
 ---------------------------------------------------------------- events
@@ -1556,7 +1966,7 @@ function on.PLAYER_LOGIN()
     TrinketDeckDB = TrinketDeckDB or {}
     TrinketDeckCharDB = TrinketDeckCharDB or {}
     db, char = TrinketDeckDB, TrinketDeckCharDB
-    for key, value in pairs({ scale = 1, sound = true, locked = false, shown = true, angle = 3.6 }) do
+    for key, value in pairs({ scale = 1, sound = true, motion = true, locked = false, shown = true, angle = 3.6 }) do
         if db[key] == nil then db[key] = value end
     end
     db.pos = db.pos or { x = 0, y = -180 }

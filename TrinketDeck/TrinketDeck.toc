@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Trinket Deck
 ## Notes: See every trinket at once, pick which one it replaces, and line swaps up mid-fight.
-## Version: 0.3.0
-## IconTexture: Interface\Icons\INV_Misc_Bag_10
+## Version: 0.4.0
+## IconTexture: Interface\AddOns\TrinketDeck\art\icon
 ## SavedVariables: TrinketDeckDB
 ## SavedVariablesPerCharacter: TrinketDeckCharDB
 
