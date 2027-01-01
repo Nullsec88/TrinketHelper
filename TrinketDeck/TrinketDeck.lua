@@ -955,7 +955,8 @@ function Ease.Fade()
     Ease.motif:SetAlpha(.3 * db.ground)
 end
 
-local function Panel(frame, mainPanel)
+local function Panel(frame, mainPanel, small)
+    local window = not mainPanel and not small -- these never fade below 60%
     if not mainPanel then Boxes[frame] = 18 end
     local solid = Art(frame, "BACKGROUND")
     solid:SetPoint("TOPLEFT")
@@ -966,7 +967,7 @@ local function Panel(frame, mainPanel)
     grain:SetVertTile(true)
     grain:SetPoint("TOPLEFT", 14, -4)
     grain:SetPoint("BOTTOMRIGHT", -14, 14)
-    Ease.grounds[solid], Ease.grounds[grain] = not mainPanel, not mainPanel
+    Ease.grounds[solid], Ease.grounds[grain] = window, window
     frame.stitch = Art(frame, "BORDER", "d_stitch")
     Slice(frame.stitch, 44)
     frame.stitch:SetTextureSliceMode(Enum.UITextureSliceMode.Tiled)
@@ -1007,7 +1008,7 @@ local function Panel(frame, mainPanel)
             Slice(t, 40)
             t:SetAllPoints()
         end
-        Ease.grounds[surface[1]] = true
+        Ease.grounds[surface[1]] = window
     end
     Skin(function()
         for k, list in ipairs({ surface, edge }) do
@@ -2440,6 +2441,7 @@ EndPractice = function(why)
     local sized = db.scale ~= kept.scale
     for key, value in pairs(kept) do if key ~= "style" then db[key] = value end end
     if sized then ApplyLayout() end
+    Ease.Fold(db.mini)
     if not db.motion then StopMotion() end
     if db.style ~= kept.style then ApplyStyle(kept.style) else Ease.Fade() end
     Say(why or "Demo over. Your own trinkets are back.", TEAL)
@@ -2455,7 +2457,7 @@ StartPractice = function()
     if binding then SetBinding(false) end
     if HasQueue() then return Say("A swap is still going on. Try again in a moment.", GOLD) end
     local mine = { fight = false, worn = {}, bag = {}, cool = {}, names = {}, char = char, held = CopyTable(hold), hidden = IsStealthed(), gather = gathering,
-        kept = { scale = db.scale, ground = db.ground, style = db.style, sound = db.sound, motion = db.motion, locked = db.locked }, PutOn = SimPutOn, Use = SimUse }
+        kept = { scale = db.scale, ground = db.ground, style = db.style, sound = db.sound, motion = db.motion, locked = db.locked, mini = db.mini == true }, PutOn = SimPutOn, Use = SimUse }
     -- Your own trinkets first, then samples until there's enough to play with.
     Scan()
     local all = {}
@@ -2492,6 +2494,7 @@ StartPractice = function()
     options:Hide()
     ranks:Hide()
     db.toured = true
+    Ease.Fold(false)
     Ease.Tour(mine)
     Refresh()
 end
@@ -2682,19 +2685,19 @@ local TOUR = {
     { "Settings", "When I stealth, wear: puts a profile on as you go into stealth, or after a Vanish.", Play.RowOf("When I stealth, wear"), function() char.stealthSet = 1; RefreshOptions() end, 5.5 },
     { "Settings", "After combat, wear: puts a profile on when a fight ends, ready for the next one.", Play.RowOf("After combat, wear"), function() char.stealthSet, char.afterSet = nil, 2; RefreshOptions() end, 5.5 },
     { "Settings", "Keep spares in: moves your spare trinkets into one bag.", Play.RowOf("Keep spares in"), function() char.afterSet = nil; RefreshOptions() end, 4.5 },
-    { "Settings", "Size: click for bigger, right-click for smaller.", Play.RowOf("Size"), function() db.scale = db.scale + (db.scale >= 1.45 and -.1 or .1); ApplyLayout(); RefreshOptions() end, 3.5 },
+    { "Settings", "Size: drag the slider, or click - and +.", Play.RowOf("Size"), function() db.scale = db.scale + (db.scale >= 1.45 and -.1 or .1); ApplyLayout(); RefreshOptions() end, 3.5 },
     { "Settings", function() return T == STYLES.float and "Background: how solid the panel is. Your No panel theme has none, so nothing changes here."
-        or "Background: how solid the panel is, all the way down to clear." end, Play.RowOf("Background"), function()
+        or "Background: a slider too. How solid the panel is, all the way down to clear." end, Play.RowOf("Background"), function()
         db.scale = sim.kept.scale
         ApplyLayout()
         db.ground = db.ground > .4 and .4 or db.ground > 0 and 0 or 1 -- always something to see
         Ease.Fade()
         RefreshOptions()
     end, 5 },
-    { "Settings", "Lock panel in place stops you dragging it by accident.", Play.RowOf("Lock panel in place"), function() db.ground = sim.kept.ground; Ease.Fade(); RefreshOptions() end, 4 },
+    { "Settings", "Drag the panel by any spot that isn't a trinket. This locks it in place.", Play.RowOf("Lock panel in place"), function() db.ground = sim.kept.ground; Ease.Fade(); RefreshOptions() end, 4 },
     { "Settings", "Sounds and Animations can each be turned off.", Play.RowOf("Animations"), nil, 4 },
     { "Settings", "Set keys gives any trinket or profile a key. Point at it and press the key you want.", Play.RowOf("Set keys"), nil, 5.5 },
-    { "Settings", "That's everything. The question mark brings you back here any time.", function() return main.help end, function() options:Hide() end, 4 },
+    { "Settings", "That's everything. The small arrow above Fight folds the panel away. The question mark brings you back here.", function() return main.help end, function() options:Hide() end, 4 },
 }
 -- Where each part starts, and how many steps it has.
 for i, step in ipairs(TOUR) do
@@ -3135,6 +3138,7 @@ end
 
 SetBinding = function(on)
     if on then EndPractice() end
+    if on and db.mini then Ease.Fold(false) end -- the buttons to point at
     if on and InCombatLockdown() then return Say("Keys can't be changed in combat.", GOLD) end
     binding = on
     -- While choosing keys, the old ones are off so they can be pressed again.
@@ -3808,6 +3812,99 @@ function Ease.Pin(row, x, y)
     Ease.pinned = true
 end
 
+-- A slider with - and + beside it, five percent a step. live: the change shows
+-- while you drag. Otherwise it waits until you let go.
+function Ease.Slide(row, get, set, low, high, live)
+    local slide = CreateFrame("Button", nil, row)
+    row.slide = slide
+    slide:SetSize(64, 22)
+    slide:SetPoint("RIGHT", -73, 0)
+    slide.track = Art(slide, "ARTWORK", "white")
+    slide.track:SetPoint("LEFT")
+    slide.track:SetSize(64, 3)
+    slide.fill = Art(slide, "ARTWORK", "white", 1)
+    slide.fill:SetPoint("LEFT")
+    slide.knob = Art(slide, "OVERLAY")
+    local function Snap(v) return math.min(high, math.max(low, math.floor(v * 20 + .5) / 20)) end
+    function slide.Draw()
+        local v = slide.at or get()
+        local k = math.min(1, math.max(0, (v - low) / (high - low)))
+        slide.fill:SetSize(math.max(.5, 64 * k), 3)
+        slide.knob:SetPoint("CENTER", slide, "LEFT", 6 + 52 * k, 0)
+        row.value:SetText(row.getValue(slide.at))
+    end
+    local function Under()
+        return Snap(low + (high - low) * (GetCursorPosition() / slide:GetEffectiveScale() - slide:GetLeft() - 6) / 52)
+    end
+    local function Drag()
+        local v = Under()
+        if v == slide.at then return end
+        slide.at = v
+        if live then set(v, slide) end
+        slide.Draw()
+    end
+    local function Stop()
+        local v = slide.at
+        slide.at = nil
+        slide:SetScript("OnUpdate", nil)
+        return v
+    end
+    slide:SetScript("OnMouseDown", function()
+        GameTooltip:Hide()
+        Drag()
+        slide:SetScript("OnUpdate", Drag)
+    end)
+    slide:SetScript("OnMouseUp", function()
+        local v = Stop()
+        if not v then return end
+        if math.abs(v - get()) > .001 then set(v, slide) end
+        Click(true)
+        RefreshOptions()
+        Refresh()
+    end)
+    slide:SetScript("OnHide", Stop)
+    local function Step(by, from)
+        local v = Snap(get() + by)
+        if math.abs(v - get()) > .001 then set(v, from) end
+        Click(by > 0)
+        RefreshOptions()
+        Refresh()
+    end
+    for i, by in ipairs({ -.05, .05 }) do
+        local b = SmallButton(row, nil, 18, 18, "light")
+        b:SetPoint("RIGHT", i == 1 and -141 or -51, 0)
+        b.bars = { Art(b, "OVERLAY", "white"), Art(b, "OVERLAY", "white") }
+        for n, t in ipairs(b.bars) do
+            t:SetPoint("CENTER")
+            t:SetSize(n == 1 and 8 or 2, n == 1 and 2 or 8)
+            t:SetShown(n <= i)
+        end
+        b:SetScript("OnClick", function(self) Step(by, self); row:GetScript("OnEnter")(row) end)
+        b:SetScript("OnEnter", function() row:GetScript("OnEnter")(row) end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        slide[i == 1 and "less" or "more"] = b
+    end
+    slide:SetScript("OnEnter", function() if not slide.at then row:GetScript("OnEnter")(row) end end)
+    slide:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    row:EnableMouseWheel(true)
+    row:SetScript("OnMouseWheel", function(_, way) if slide:IsShown() then Step(way * .05, slide) end end)
+    row:SetScript("OnClick", nil)
+    row.arrow:Hide()
+    row.value:ClearAllPoints()
+    row.value:SetPoint("RIGHT", -8, 0)
+    Skin(function()
+        local look = T.switch
+        slide.track:SetVertexColor(unpack(look.off))
+        slide.fill:SetVertexColor(unpack(look.on))
+        slide.knob:SetTexture(ART .. look.knob)
+        slide.knob:SetSize(look.kw * .8, look.kh * .8)
+        slide.knob:SetVertexColor(unpack(look.knobOn))
+        for _, b in ipairs({ slide.less, slide.more }) do
+            for _, t in ipairs(b.bars) do t:SetVertexColor(unpack(IVORY)) end
+        end
+    end)
+end
+
 function Make.Options()
     options = CreateFrame("Frame", "TrinketDeckOptions", UIParent)
     options:SetSize(302, 250)
@@ -3844,7 +3941,6 @@ function Make.Options()
     end
     local y = -49 - math.ceil(#STYLE_ORDER / 3) * 27
     -- With isOn, the row shows a switch. Without it, its value and an arrow.
-    local row -- COMPASS 6: the row being clicked
     local function Row(name, value, help, onClick, isOn)
         local b = SettingRow(options, 258, 24)
         b:SetPoint("TOPLEFT", 22, y)
@@ -3870,11 +3966,11 @@ function Make.Options()
             Ease.Tip(self)
             GameTooltip:SetText(b.getLabel())
             GameTooltip:AddLine(help, .58, .93, .68, true)
-            if not isOn then GameTooltip:AddLine("Click: next.  Right-click: back", .58, .93, .68, true) end
+            if b.slide then GameTooltip:AddLine("Drag the slider, or click - and +", .58, .93, .68, true)
+            elseif not isOn then GameTooltip:AddLine("Click: next.  Right-click: back", .58, .93, .68, true) end
             GameTooltip:Show()
         end
         b:SetScript("OnClick", function(self, button)
-            row = self
             onClick(button == "RightButton")
             Click(true); RefreshOptions(); Refresh(); Explain(self)
         end)
@@ -3910,27 +4006,29 @@ function Make.Options()
                 end)
             end
         end)
-    Row("Size", function() return math.floor(db.scale * 100 + .5) .. "%" end,
-        "Makes the whole panel bigger or smaller, from 80% to 150%.",
-        function(back)
-            -- COMPASS 6: this row stays under the mouse while everything resizes.
-            local x, y = row:GetCenter()
-            local was = db.scale
-            if back then db.scale = was <= .85 and 1.5 or was - .1 else db.scale = was >= 1.45 and .8 or was + .1 end
-            ApplyLayout()
-            if layoutPending then return Say("The new size goes on when combat ends.", GOLD) end
-            Ease.Pin(row, x * was, y * was)
-        end)
-    Row("Background", function() return T == STYLES.float and "None" or math.floor(db.ground * 100 + .5) .. "%" end,
-        "How solid the panel's background is, from 100% down to 0%. Settings and the ranked list stop at 60%, so you can still read them. The No panel theme has no background to fade.",
-        function(back)
-            if T == STYLES.float then return Say("No panel has no background to fade.") end
-            local at = math.floor(db.ground * 10 + .5) + (back and 1 or -1)
-            db.ground = (at < 0 and 10 or at > 10 and 0 or at) / 10
-            Ease.Fade()
-        end)
+    Row("Size", function(at) return math.floor((at or db.scale) * 100 + .5) .. "%" end,
+        "Makes the whole panel bigger or smaller, from 80% to 150%.")
+    Ease.Slide(options.rows[#options.rows], function() return db.scale end, function(v, from)
+        -- COMPASS 6: what you clicked stays under the mouse while everything resizes.
+        local x, y = from:GetCenter()
+        local was = db.scale
+        db.scale = v
+        ApplyLayout()
+        if layoutPending then return Say("The new size goes on when combat ends.", GOLD) end
+        Ease.Pin(from, x * was, y * was)
+    end, .8, 1.5)
+    Row("Background", function(at) return T == STYLES.float and "None" or math.floor((at or db.ground) * 100 + .5) .. "%" end,
+        "How solid the panel's background is, from 100% down to 0%. Settings and the ranked list stop at 60%, so you can still read them. The No panel theme has no background to fade.")
+    Ease.Slide(options.rows[#options.rows], function() return db.ground end, function(v)
+        db.ground = v
+        Ease.Fade()
+    end, 0, 1, true)
+    local fade = options.rows[#options.rows].slide
+    Skin(function() -- No panel has nothing to fade
+        for _, f in ipairs({ fade, fade.less, fade.more }) do f:SetShown(T ~= STYLES.float) end
+    end)
     Row("Lock panel in place", function() return db.locked and "On" or "Off" end,
-        "Stops the panel being dragged by accident. To move it, turn this off and drag the title.",
+        "Stops the panel being dragged by accident. To move it, turn this off and drag any spot that isn't a trinket.",
         function() db.locked = not db.locked end, function() return db.locked end)
     Row("Sounds", function() return db.sound and "On" or "Off" end,
         "Small click sounds when you press a button here, or line up or cancel a swap.",
@@ -3987,6 +4085,7 @@ RefreshOptions = function()
             local value = b.getValue()
             b.value:SetText(value)
             b.value:SetTextColor(unpack(value == "Off" and GREY or GOLD))
+            if b.slide then b.slide.Draw() end
         end
     end
     for _, b in ipairs(options.styles) do Tone(b, b.style == db.style and "on" or "normal") end
@@ -4397,8 +4496,9 @@ ApplyStyle = function(key)
     Ease.Fade()
 
     main:SetSize(T.main[1], T.main[2])
-    main:EnableMouse(T ~= STYLES.float)
-    bench:EnableMouse(T ~= STYLES.float)
+    main:EnableMouse(false) -- the surface behind it takes the mouse, so folding never touches this one
+    case:EnableMouse(T ~= STYLES.float)
+    bench:EnableMouse(false)
     for slot, b in pairs(equipped) do
         Resize(b, T.slot.w, T.slot.h)
         b:ClearAllPoints()
@@ -4523,6 +4623,7 @@ local function StartDriver()
         if elapsed < .2 then return end
         elapsed = 0
         WatchWords()
+        Ease.MiniWords()
         if HZ.fight ~= InFight() then Refresh() end -- G21: no event comes when only the combat flag changes
         local now = GetTime()
         if not db.motion then
@@ -4537,6 +4638,110 @@ local function StartDriver()
             Refresh()
         end
     end)
+end
+
+-- Anything but a trinket moves the panel: the open spaces, the title, the words and the buttons.
+function Ease.Drag(f)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function()
+        if db.locked then return Say("The panel is locked. Unlock it in settings.") end
+        if InCombatLockdown() then return Say("The panel can't move in combat.") end
+        GameTooltip:Hide()
+        main.moving = true
+        main:StartMoving()
+    end)
+    f:SetScript("OnDragStop", StopMoving)
+end
+
+-- Folded, only the two worn trinkets and Ranked are left. Nothing protected is
+-- touched, so it folds in a fight too, and your keys keep working.
+function Make.Mini()
+    local mini = CreateFrame("Frame", "TrinketDeckMini", main)
+    Ease.mini = mini
+    mini:SetFrameLevel(main:GetFrameLevel())
+    mini:Hide()
+    local art = CreateFrame("Frame", nil, mini)
+    art:SetFrameLevel(main:GetFrameLevel())
+    art:SetAllPoints()
+    Panel(art, false, true)
+    Ease.Drag(mini)
+    Skin(function()
+        mini:ClearAllPoints()
+        local inset = T == STYLES.strike and 0 or 9 -- its trinkets lean out further
+        mini:SetPoint("TOPLEFT", main, "TOPLEFT", inset, inset == 0 and -28 or -25)
+        mini:SetPoint("BOTTOMRIGHT", main, "TOPRIGHT", -inset, -133)
+        art:SetShown(T ~= STYLES.float)
+        art.band:Hide()
+        mini:EnableMouse(T ~= STYLES.float)
+    end)
+    -- What just happened, under the small panel, for as long as the big one shows it.
+    local below = CreateFrame("Frame", nil, mini)
+    below:SetPoint("TOPLEFT", main, "TOPLEFT", 18, -138)
+    below:SetPoint("TOPRIGHT", main, "TOPRIGHT", -18, -138)
+    below:SetHeight(30)
+    mini.words = Text(below, 11, "label")
+    mini.words:SetPoint("TOPLEFT")
+    mini.words:SetPoint("TOPRIGHT")
+    mini.words:SetWordWrap(true)
+    mini.words:SetMaxLines(2)
+    mini.words:SetJustifyH("CENTER")
+    mini.words:SetJustifyV("TOP")
+    mini.words.lines = 2
+
+    local fold = CreateFrame("Button", "TrinketDeckFold", main)
+    Ease.fold = fold
+    fold:SetFrameLevel(main:GetFrameLevel() + 16)
+    fold:SetSize(40, 14)
+    fold:SetPoint("CENTER", main, "TOP", 0, -118)
+    fold:RegisterForClicks("AnyUp")
+    fold.arrow = Art(fold, "ARTWORK", "chevron")
+    fold.arrow:SetPoint("CENTER")
+    fold.arrow:SetSize(13, 13)
+    fold.arrow:SetAlpha(.8)
+    Skin(function() fold.arrow:SetVertexColor(unpack(IVORY)) end)
+    Ease.Drag(fold)
+    fold:SetScript("OnClick", function(self)
+        if sim then return Say("Finish or stop the demo first.", GOLD) end
+        Click(db.mini == true)
+        Ease.Fold(not db.mini)
+        self:GetScript("OnEnter")(self)
+    end)
+    fold:SetScript("OnEnter", function(self)
+        self.arrow:SetAlpha(1)
+        Ease.Tip(self)
+        GameTooltip:SetText(db.mini and "Show everything" or "Make it small")
+        Hint(GameTooltip, db.mini and "Click: your other trinkets, profiles and settings come back" or "Click: only the two you're wearing and Ranked. Keys and profiles keep working")
+        GameTooltip:Show()
+    end)
+    fold:SetScript("OnLeave", function(self) self.arrow:SetAlpha(.8); GameTooltip:Hide() end)
+end
+
+function Ease.Fold(on)
+    db.mini = on == true
+    if on then
+        Ease.EndRename(false)
+        if binding then SetBinding(false) end
+        options:Hide()
+    end
+    for _, f in ipairs({ case, bench, main.grab, main.gear, main.help }) do f:SetShown(not db.mini) end
+    for _, b in ipairs(setButtons) do b:SetShown(not db.mini) end
+    Ease.mini:SetShown(db.mini)
+    Ease.fold.arrow:SetRotation(math.rad(db.mini and -90 or 90))
+    -- Only what shows has to stay on the screen.
+    if not InCombatLockdown() then main:SetClampRectInsets(0, 0, db.mini and -25 or 0, db.mini and 45 or 0) end
+    Ease.MiniWords()
+    if db.mini and Moving() then
+        Tween(Ease.mini, "come", .25, function(k) Ease.mini:SetAlpha(EaseOut(k)) end)
+    elseif Moving() then
+        for _, f in ipairs({ case, bench }) do Tween(f, "style", .25, function(k) f:SetAlpha(EaseOut(k)) end) end
+    end
+end
+
+function Ease.MiniWords()
+    if not db.mini then return end
+    local words = Ease.mini.words
+    words:SetText(status.untilTime > 0 and status:GetText() or "")
+    words:SetTextColor(unpack(IVORY))
 end
 
 function Make.All()
@@ -4573,14 +4778,9 @@ function Make.All()
     local grab = CreateFrame("Frame", nil, main)
     main.grab = grab
     grab:EnableMouse(true)
-    grab:RegisterForDrag("LeftButton")
-    grab:SetScript("OnDragStart", function()
-        if db.locked then return Say("The panel is locked. Unlock it in settings.") end
-        if InCombatLockdown() then return Say("The panel can't move in combat.") end
-        main.moving = true
-        main:StartMoving()
-    end)
-    grab:SetScript("OnDragStop", StopMoving)
+    Ease.Drag(grab)
+    Ease.Drag(case)
+    Make.Mini()
     grab:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText("Trinket Deck")
@@ -4741,7 +4941,10 @@ function Make.All()
     ApplyLayout()
     main:SetShown(db.shown)
     StartDriver() -- first, so windows can still open if drawing the panel ever fails
+    for _, f in ipairs({ rankButton, main.order, main.help, main.gear }) do Ease.Drag(f) end
+    for _, b in ipairs(setButtons) do Ease.Drag(b) end
     ApplyStyle(db.style)
+    Ease.Fold(db.mini)
 end
 
 ---------------------------------------------------------------- refresh
