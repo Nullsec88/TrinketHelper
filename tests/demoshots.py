@@ -6,7 +6,7 @@ go=' TrinketHelperDB.pos={x=0,y=-60} '
 S=[('ClickB(TrinketDeckHelp,"LeftButton") Run(1)'),
 ('ClickB(TrinketDeckHelp,"LeftButton") PlayAll() for i=1,900 do Run(.1) if TrinketDeckTour.at==2 then break end end Run(1.6)'),
 ('ClickB(TrinketDeckHelp,"LeftButton") PlayAll() for i=1,35 do if TrinketDeckTour.at==17 then break end ClickB(TrinketDeckTour.next,"LeftButton") Run(.2) end Run(3) for _,b in ipairs{TrinketDeckTop,TrinketDeckBottom} do ClickB(b,"LeftButton") end Run(.5)'),
-('ClickB(TrinketDeckHelp,"LeftButton") PlayAll() for i=1,35 do ClickB(TrinketDeckTour.next,"LeftButton") end Run(1)')]
+('ClickB(TrinketDeckHelp,"LeftButton") PlayAll() for i=1,36 do ClickB(TrinketDeckTour.next,"LeftButton") end Run(1)')]
 for t in themes:
     im=[]
     for i,c in enumerate(S):
