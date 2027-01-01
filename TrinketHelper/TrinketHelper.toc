@@ -2,10 +2,11 @@
 ## Title: Trinket Helper
 ## Notes: See every trinket at once, pick which one it replaces, and line swaps up mid-fight.
 ## Author: Nullsec88
-## Version: 0.11.0
+## Version: 0.12.0
 ## IconTexture: Interface\AddOns\TrinketHelper\art\icon
 ## SavedVariables: TrinketHelperDB
 ## SavedVariablesPerCharacter: TrinketHelperCharDB
+## X-Curse-Project-ID: 1925975
 ## X-Website: https://github.com/Nullsec88/TrinketHelper
 
 Changelog.lua

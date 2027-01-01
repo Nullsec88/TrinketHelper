@@ -1,8 +1,16 @@
+![Trinket Helper](docs/page/hero.png)
+
 # Trinket Helper
 
 A trinket manager for **World of Warcraft: Forever**. See every trinket you own, choose which slot each one goes in, and line up swaps in the middle of a fight so they go on the moment combat ends.
 
-![Trinket Helper in its twelve themes](docs/themes.png)
+![Lining up two trinkets in a fight](docs/page/swap.gif)
+
+![Ranked keeps your best two on](docs/page/ranked.gif)
+
+![Profiles switch both at once](docs/page/profiles.gif)
+
+![All twelve themes](docs/page/themes.png)
 
 ## Install
 
@@ -16,9 +24,9 @@ A trinket manager for **World of Warcraft: Forever**. See every trinket you own,
 
 ## Update
 
-- **WowUp** updates it for you, like your other add-ons.
-- **On Windows without WowUp:** close the game, open `Interface\AddOns\TrinketHelper` and double-click **Update Trinket Helper.cmd**. It downloads the newest release from this page, checks it, and installs it.
-- **In the game:** when someone in your guild or group has a newer version, a dot appears on the gear and the link is at the bottom of the settings.
+- **CurseForge or WowUp** updates it for you, like your other add-ons.
+- **On Windows without either:** close the game, open `Interface\AddOns\TrinketHelper` and double-click **Update Trinket Helper.cmd**. It downloads the newest release from this page, checks it, and installs it. (The CurseForge download leaves this file out.)
+- **In the game:** when someone in your guild or group has a newer version, chat tells you, once each time you log in, and a dot appears on the gear. Click the message, or **Get updates** in the settings, for the steps.
 
 Your settings, rankings and profiles are kept every time. After an update, a window shows what's new since the version you had. You can read it again from the settings, or see [every version here](CHANGELOG.md).
 
@@ -49,7 +57,7 @@ To release a new version:
 1. Change `## Version` in `TrinketHelper/TrinketHelper.toc`.
 2. Add an entry at the top of `CHANGELOG.md`, under **New**, **Changed** and **Fixed**.
 3. Run `python3 tools/build.py`. It checks the entry and puts it in the add-on for the *What's new* window.
-4. Push to `main`. GitHub runs the tests, builds the download and publishes the release.
+4. Push to `main`. GitHub runs the tests, builds the downloads, publishes the release, and sends it to CurseForge (that needs the repository secret `CF_API_KEY`).
 
 Versions are `major.minor.patch`: the last number goes up for fixes, the middle one for new things, and the first one when something players rely on changes.
 

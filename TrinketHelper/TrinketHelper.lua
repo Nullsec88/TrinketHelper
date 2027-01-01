@@ -4127,7 +4127,7 @@ function Make.Options()
         "What changed in this version and the ones before it.",
         function() Ease.News.ShowNotes() end)
     Action(154, function() return Ease.News.Out() and "Get " .. Ease.News.Out() or "Get updates" end,
-        "An add-on can't go online, so it learns about new versions from people in your guild and group who have them. This shows the link, ready to copy.",
+        "An add-on can't go online, so it learns about new versions from people in your guild and group who have them. This shows how to update.",
         function() Ease.News.ShowLink() end)
     y = y - 30
     -- Which version this is.
@@ -4891,7 +4891,7 @@ function Make.All()
         Ease.Tip(self)
         GameTooltip:SetText("Settings")
         Hint(GameTooltip, "Theme, background, stealth swaps, keys, trinket bag, size, demo")
-        if Ease.News.Out() then GameTooltip:AddLine("Version " .. Ease.News.Out() .. " is out. The link is in here.", 1, .82, .4, true) end
+        if Ease.News.Out() then GameTooltip:AddLine("Version " .. Ease.News.Out() .. " is out. How to update is in here.", 1, .82, .4, true) end
         GameTooltip:Show()
     end)
     gear:SetScript("OnLeave", function() gear.turning = false; GameTooltip:Hide() end)
@@ -5233,7 +5233,7 @@ end
 -- An add-on can't go online, so it can't fetch its own update. What it can do is
 -- ask the people around you: everyone who has Trinket Helper tells their guild and
 -- group which version they run, and whoever has an older one hears about it.
-Ease.News = { LINK = "github.com/Nullsec88/TrinketHelper/releases/latest", PREFIX = "TrinketHelper", told = {} }
+Ease.News = { LINK = "www.curseforge.com/wow/addons/trinket-helper", PREFIX = "TrinketHelper", told = {} }
 do
     local News = Ease.News
     local function Parts(text)
@@ -5285,12 +5285,31 @@ do
             C_Timer.After(2 + math.random() * 6, News.Tell)
         elseif News.Newer(text, mine) and Parts(text) <= Parts(mine) + 1 and not (News.Out() and not News.Newer(text, db.newest)) then
             db.newest = text
-            if not sim then Say("Trinket Helper " .. text .. " is out. The link is in settings.", GOLD) end
+            db.heard = time and time()
+            News.Prompt()
             RefreshOptions()
+        elseif text == db.newest then
+            db.heard = time and time()
         end
     end
+    -- Says it in chat, with words to click: once when you hear of it, and once each
+    -- time you log in until you have it.
+    function News.Prompt()
+        if InFight() then return C_Timer.After(10, News.Prompt) end
+        if not News.Out() or not DEFAULT_CHAT_FRAME then return end
+        DEFAULT_CHAT_FRAME:AddMessage("|cffffd166Trinket Helper|r " .. News.Out()
+            .. " is ready. |Haddon:TrinketHelper:update|h|cff8ce8b0[Click here to update]|r|h")
+    end
+    if hooksecurefunc and SetItemRef then
+        hooksecurefunc("SetItemRef", function(link)
+            if issecretvalue and issecretvalue(link) then return end
+            if link == "addon:TrinketHelper:update" then News.ShowLink() end
+        end)
+    end
     function News.Start()
-        if db.newest and not News.Out() then db.newest = nil end -- you updated
+        -- Forget it once you have it, or when nobody has mentioned it for two weeks.
+        if db.newest and (not News.Out() or time and db.heard and time() - db.heard > 14 * 86400) then db.newest = nil end
+        if News.Out() then C_Timer.After(8, News.Prompt) end
         local mine, had = News.Mine(), db.version
         db.version = mine
         if had and News.Newer(mine, had) then C_Timer.After(4, function() News.Greet(had) end) end
@@ -5401,13 +5420,14 @@ do
         end
         News.ShowNotes(1)
     end
-    -- A box with the link, ready to copy. The game won't open a web page for an add-on.
+    -- How to update, and the link, ready to copy. The game won't let an add-on
+    -- download anything, start a program or open a web page.
     function News.ShowLink()
         local box = News.box
         if not box then
             box = CreateFrame("Frame", "TrinketHelperLink", UIParent)
             News.box = box
-            box:SetSize(338, 112)
+            box:SetSize(338, 158)
             box:SetFrameStrata("FULLSCREEN_DIALOG")
             box:SetClampedToScreen(true)
             box:EnableMouse(true)
@@ -5417,10 +5437,16 @@ do
             box.title = Ease.Text(box, 12, "bold")
             box.title:SetPoint("TOPLEFT", 24, -14)
             box.words = Ease.Text(box, 11, "window")
-            box.words:SetPoint("TOPLEFT", 24, -35)
-            box.words:SetText("Ctrl+C, then paste in a browser.")
+            box.words:SetPoint("TOPLEFT", 24, -36)
+            box.words:SetText("1.  Exit the game.")
+            box.step = Ease.Text(box, 11, "window")
+            box.step:SetPoint("TOPLEFT", 24, -53)
+            box.step:SetText("2.  In the CurseForge app, press Update.")
+            box.other = Ease.Text(box, 11, "window")
+            box.other:SetPoint("TOPLEFT", 24, -80)
+            box.other:SetText("Its page. Ctrl+C copies the link.")
             box.link = CreateFrame("EditBox", nil, box)
-            box.link:SetPoint("TOPLEFT", 24, -55)
+            box.link:SetPoint("TOPLEFT", 24, -98)
             box.link:SetSize(290, 20)
             box.link:SetAutoFocus(false)
             local function Keep() -- it's only there to copy
@@ -5441,7 +5467,7 @@ do
         box:SetScale(db.scale)
         box.title:SetText(News.Out() and "Version " .. News.Out() .. " is out" or "Get the newest version")
         box.title:SetTextColor(unpack(T.fine and T.slot.wait or T.colors.gold))
-        box.words:SetTextColor(unpack(IVORY))
+        for _, words in ipairs({ box.words, box.step, box.other }) do words:SetTextColor(unpack(IVORY)) end
         box.link:SetFont(box.words.file, box.words.size, "")
         box.link:SetTextColor(unpack(Ease.Accent()))
         box:Show()

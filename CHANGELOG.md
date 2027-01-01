@@ -2,6 +2,14 @@
 
 What changed in each version of Trinket Helper, newest first. The same notes show in the game: open the settings and click **What's new**.
 
+## 0.12.0 - 1 January 2027
+
+### New
+- **Update message:** when a newer version is out, chat tells you, once each time you log in. Click it to see how to update.
+
+### Changed
+- "Get updates" in the settings now shows the steps as well as the link.
+
 ## 0.11.0 - 31 December 2026
 
 First public release.

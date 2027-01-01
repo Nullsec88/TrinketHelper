@@ -1,5 +1,9 @@
 -- Made from CHANGELOG.md by tools/build.py. Change that file, not this one.
 TrinketHelperNotes = {
+    { "0.12.0", "1 January 2027",
+        { "New", "Update message: when a newer version is out, chat tells you, once each time you log in. Click it to see how to update." },
+        { "Changed", "\"Get updates\" in the settings now shows the steps as well as the link." },
+    },
     { "0.11.0", "31 December 2026",
         { "New", "What's new: this window opens once after an update, and a button in the settings brings it back.", "Updates: a one-click updater for Windows, and a dot on the gear when someone in your guild or group has a newer version." },
         { "Changed", "The add-on's folder is now called TrinketHelper. Settings from TrinketDeck move over by themselves." },

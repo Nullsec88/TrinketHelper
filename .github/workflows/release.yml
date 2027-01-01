@@ -66,6 +66,19 @@ jobs:
           gh release create "v$version" "dist/TrinketHelper-$version.zip" dist/release.json \
             --target "$GITHUB_SHA" --title "Trinket Helper $version" --notes-file dist/notes.md --latest
 
+  curseforge:
+    needs: [version, test]
+    if: needs.version.outputs.fresh == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Send to CurseForge
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+        run: |
+          python3 tools/build.py
+          python3 tools/curseforge.py
+
   updater:
     # The real updater, on real Windows, from a pretend old version.
     needs: [version, release]

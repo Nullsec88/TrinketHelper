@@ -52,10 +52,17 @@ with zipfile.ZipFile(dist / name, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as
     for path in sorted(addon.rglob("*")):
         if path.is_file():
             out.write(path, path.relative_to(root).as_posix())
+# CurseForge takes no runnable files, and its own app does the updating, so its
+# download leaves out the updater.
+with zipfile.ZipFile(dist / f"TrinketHelper-{version}-curseforge.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as out:
+    for path in sorted(addon.rglob("*")):
+        if path.is_file() and path.suffix not in (".cmd", ".ps1"):
+            out.write(path, path.relative_to(root).as_posix())
 (dist / "release.json").write_text(json.dumps({"releases": [{
     "name": "TrinketHelper", "version": version, "filename": name, "nolib": False,
     "metadata": [{"flavor": "forever", "interface": n} for n in interface],
 }]}, indent=2) + "\n", encoding="utf-8")
+(dist / "changelog.md").write_text(entries[0][3] + "\n", encoding="utf-8")
 (dist / "notes.md").write_text(entries[0][3] + "\n\n---\n**Installing:** unzip into `World of Warcraft\\_forever_\\Interface\\AddOns`, then start the game. "
     "**Already have it?** Close the game and double-click `Update Trinket Helper.cmd` in the add-on's folder.\n", encoding="utf-8")
 print(version)
