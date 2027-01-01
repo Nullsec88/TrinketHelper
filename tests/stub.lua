@@ -146,3 +146,4 @@ function PlayAll() if TrinketDeckCard and TrinketDeckCard.shown and TrinketDeckC
 function NextPart() local at={Swapping=1,Ranked=2,Profiles=3,Settings=4}; local n=at[TrinketDeckTour.part]; if not TrinketDeckTour.shown then return end
   if n==4 then return ClickB(TrinketDeckTour.stop,"LeftButton") end ClickB(TrinketDeckTour.parts,"LeftButton") ClickB(TrinketDeckCard.rows[n+1],"LeftButton") end
 SetItemRef=function() end hooksecurefunc=hooksecurefunc or function(n,f) local o=_G[n] _G[n]=function(...) o(...) f(...) end end
+IsMounted=function() return W.mounted or false end UnitOnTaxi=function() return W.taxi or false end

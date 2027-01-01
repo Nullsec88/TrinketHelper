@@ -37,7 +37,7 @@ Your settings, rankings and profiles are kept every time. After an update, a win
 - **Swap:** click a trinket for the top slot, Shift-click for the bottom slot. In a fight it lines up and waits, because the game doesn't allow swaps in combat.
 - **Ranked:** put your trinkets in order, best first. When you use one, the next ready one goes on, and the best comes back when it's ready again.
 - **Lock and keep on:** lock a trinket in its slot whatever the ranking says, and set how long each one stays on after you use it.
-- **Profiles:** six named pairs, such as Opener, Fight or Raid. One click puts both on. They can also go on when you stealth or when a fight ends.
+- **Profiles:** six named pairs, such as Opener, Fight or Raid. One click puts both on. They can also go on when you stealth, when you mount up, or when a fight ends.
 - **Keys:** give any trinket or profile a key.
 - **Themes:** one for each class and three for anyone. Each character keeps its own.
 - **Small when you want it:** the arrow under *Set order* folds the panel down to the two trinkets you're wearing.

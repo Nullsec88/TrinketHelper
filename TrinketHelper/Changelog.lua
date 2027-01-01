@@ -1,5 +1,8 @@
 -- Made from CHANGELOG.md by tools/build.py. Change that file, not this one.
 TrinketHelperNotes = {
+    { "0.13.0", "1 January 2027",
+        { "New", "When I mount, wear: pick a profile in the settings, such as Travel, and it goes on when you mount up.", "Get off, and what you wore before goes back on." },
+    },
     { "0.12.0", "1 January 2027",
         { "New", "Update message: when a newer version is out, chat tells you, once each time you log in. Click it to see how to update." },
         { "Changed", "\"Get updates\" in the settings now shows the steps as well as the link." },

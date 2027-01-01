@@ -2,6 +2,12 @@
 
 What changed in each version of Trinket Helper, newest first. The same notes show in the game: open the settings and click **What's new**.
 
+## 0.13.0 - 1 January 2027
+
+### New
+- **When I mount, wear:** pick a profile in the settings, such as Travel, and it goes on when you mount up.
+- Get off, and what you wore before goes back on.
+
 ## 0.12.0 - 1 January 2027
 
 ### New

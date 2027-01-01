@@ -224,6 +224,14 @@ function HZ.Dead()
     return not (auras and auras.GetPlayerAuraBySpellID and auras.GetPlayerAuraBySpellID(5384))
 end
 
+-- On a mount, with a profile chosen for it. Flying with a flight master isn't riding.
+function HZ.Mounted()
+    return IsMounted and IsMounted() and not (UnitOnTaxi and UnitOnTaxi("player")) or false
+end
+function HZ.Riding()
+    return not sim and char.mountSet and char.sets[char.mountSet] and HZ.Mounted() or false
+end
+
 -- a trinket the game refuses twice in a row (level, class, only one like it
 -- allowed) sits out for 5 seconds, then 10, 20 and so on, so the next in the ranking gets on.
 HZ.fails, HZ.rest = {}, {}
@@ -447,7 +455,7 @@ function HZ.NoticeOutside(changed)
             HZ.lastWorn[slot] = id
             local ours = queue[slot] == id or sent and sent[1] == id and GetTime() - sent[2] < 5
             local manual = queue[slot] and not auto[slot]
-            if last and last ~= id and not ours and not manual and Managed(slot) and not (char.stealthSet and IsStealthed()) then
+            if last and last ~= id and not ours and not manual and Managed(slot) and not (char.stealthSet and IsStealthed()) and not HZ.Riding() then
                 if auto[slot] then ClearSlot(slot) end
                 Hold(slot, id)
                 Say(ItemName(id) .. " is held, because you put it on.", TEAL)
@@ -461,7 +469,7 @@ function HZ.NoteWorn()
     for _, slot in ipairs({ TOP, BOTTOM }) do HZ.lastWorn[slot] = Worn(slot) or HZ.lastWorn[slot] end
 end
 
-local function RankPaused() return char.stealthSet and IsStealthed() end
+local function RankPaused() return char.stealthSet and IsStealthed() or HZ.Riding() end
 
 RankStep = function()
     if GetTime() < rankRetryAt then return end
@@ -725,6 +733,45 @@ local function WearSet(index, byRule)
     Go()
 end
 
+-- Mounting puts the chosen profile on, and getting off puts back what you wore.
+-- char.walk remembers both, so it also works across a reload or a loading screen.
+-- Asked twice a second rather than told: the game doesn't always say you got off.
+function HZ.Ride()
+    if sim or HZ.rode == nil then return end
+    local now = HZ.Mounted()
+    if now ~= HZ.rode then
+        HZ.rode = now
+        local set = now and char.sets[char.mountSet]
+        if set and not HasManual() and (char.walk or not Ease.PairOn(set)) then
+            char.walk = char.walk or { on = CopyTable(set), was = { [TOP] = Worn(TOP), [BOTTOM] = Worn(BOTTOM) } }
+            WearSet(char.mountSet, true)
+        end
+    end
+    local walk = char.walk
+    if now or not walk then return end
+    -- A fight that will put another pair on at its end settles it by itself.
+    local waiting = false
+    if not (InFight() and not char.ranked and char.sets[char.afterSet]) then
+        for _, slot in ipairs({ TOP, BOTTOM }) do
+            local id, on = walk.was[slot], walk.on[slot]
+            local held = hold[slot] and hold[slot].id == id -- picked by hand before you got on
+            local manual = queue[slot] and not auto[slot] and queue[slot] ~= id
+            if on and auto[slot] and queue[slot] == on then ClearSlot(slot) end -- it never got on
+            if id and on and id ~= on and Worn(slot) == on and not manual and Owned(id) and not HZ.Resting(id)
+                and not Locked(slot) and LockedSlot(id) ~= Other(slot) and (held or not Managed(slot)) then
+                if queue[slot] ~= id then
+                    queue[slot], auto[slot] = id, not held or nil
+                    tries = 0
+                end
+                waiting = true
+            end
+        end
+    end
+    if waiting then return Go() end
+    char.walk, char.before = nil, nil
+    Refresh()
+end
+
 local function SaveSet(index)
     char.sets[index] = { [TOP] = Worn(TOP), [BOTTOM] = Worn(BOTTOM) }
     if not next(char.sets[index]) then
@@ -743,7 +790,7 @@ local function LeftCombat()
     if not HasQueue() then
         if IsStealthed() and char.stealthSet then
             WearSet(char.stealthSet, true)
-        elseif char.afterSet and not char.ranked then
+        elseif char.afterSet and not char.ranked and not HZ.Riding() then
             WearSet(char.afterSet, true)
         end
     end
@@ -2600,7 +2647,7 @@ function Play.Tidy()
     local new, kept = sim.fresh, sim.kept
     sim.worn, sim.bag, sim.cool = CopyTable(new.worn), CopyTable(new.bag), {}
     char.order, char.sets, char.rank, char.lock, char.keep = CopyTable(new.order), CopyTable(new.sets), {}, {}, {}
-    char.names, char.before, char.stealthSet, char.afterSet, char.rankSlots = CopyTable(sim.char.names), nil, nil, nil, "both"
+    char.names, char.before, char.stealthSet, char.mountSet, char.afterSet, char.rankSlots = CopyTable(sim.char.names), nil, nil, nil, nil, "both"
     char.names[6] = nil
     for i = 1, 6 do SET_NAMES[i] = char.names[i] or Ease.PAIR_NAMES[i] end
     ClearTimings()
@@ -2692,7 +2739,8 @@ local TOUR = {
         function() return Play.StyleButton(sim.kept.style == "mage" and "paladin" or "mage") end, Play.Parade, 6.2 },
     { "Settings", "And back to yours.", function() return Play.StyleButton(sim.kept.style) end, function() ApplyStyle(sim.kept.style) end, 3 },
     { "Settings", "When I stealth, wear: puts a profile on as you go into stealth, or after a Vanish.", Play.RowOf("When I stealth, wear"), function() char.stealthSet = 1; RefreshOptions() end, 5.5 },
-    { "Settings", "After combat, wear: puts a profile on when a fight ends, ready for the next one.", Play.RowOf("After combat, wear"), function() char.stealthSet, char.afterSet = nil, 2; RefreshOptions() end, 5.5 },
+    { "Settings", "When I mount, wear: puts a profile on while you ride. Your own two go back on when you get off.", Play.RowOf("When I mount, wear"), function() char.stealthSet, char.mountSet = nil, 4; RefreshOptions() end, 5.5 },
+    { "Settings", "After combat, wear: puts a profile on when a fight ends, ready for the next one.", Play.RowOf("After combat, wear"), function() char.mountSet, char.afterSet = nil, 2; RefreshOptions() end, 5.5 },
     { "Settings", "Keep spares in: moves your spare trinkets into one bag.", Play.RowOf("Keep spares in"), function() char.afterSet = nil; RefreshOptions() end, 4.5 },
     { "Settings", "Size: drag the slider, or click - and +.", Play.RowOf("Size"), function() db.scale = db.scale + (db.scale >= 1.45 and -.1 or .1); ApplyLayout(); RefreshOptions() end, 3.5 },
     { "Settings", function() return T == STYLES.float and "Background: how solid the panel is. Your No panel theme has none, so nothing changes here."
@@ -3720,6 +3768,7 @@ function Ease.EndRename(keep)
             end
             ApplyKeys()
             if char.stealthSet == i then char.stealthSet = nil end
+            if char.mountSet == i then char.mountSet = nil end
             if char.afterSet == i then char.afterSet = nil end
         end
         Say(name ~= "" and "Renamed to " .. name .. "." or SET_NAMES[i] and "Back to its first name, " .. SET_NAMES[i] .. "." or "Profile removed.", TEAL)
@@ -3803,13 +3852,16 @@ end
 local function SetName(index) return index and SET_NAMES[index] or "Off" end
 -- NextSet became Ease.StepSet, which also freed a local (the file is at its limit of 200).
 
-
-function Ease.StepSet(index, back)
-    index = back and (index or #SET_NAMES + 1) - 1 or not back and (index or 0) + 1
+-- first: the one a click starts with.
+function Ease.StepSet(index, back, first)
+    local count, first = #SET_NAMES, (first or 1) - 1
+    local at = index and (index - 1 - first) % count + 1
+    at = back and (at or count + 1) - 1 or not back and (at or 0) + 1
+    index = at >= 1 and at <= count and (at - 1 + first) % count + 1
     if SET_NAMES[index] and not char.sets[index] then
         Say(SET_NAMES[index] .. " has nothing saved. Right-click it to save two.", GOLD)
     end
-    return SET_NAMES[index] and index or nil
+    return index or nil
 end
 -- Keeps a row of the settings where it was on the screen. x and y are in screen units.
 function Ease.Pin(row, x, y)
@@ -4033,6 +4085,9 @@ function Make.Options()
     Row("When I stealth, wear", function() return SetName(char.stealthSet) end,
         "Puts this profile on every time you go into stealth. After a Vanish it goes on once combat drops. A trinket you picked yourself always wins. Ranked swap pauses until you leave stealth.",
         function(back) char.stealthSet = Ease.StepSet(char.stealthSet, back) end)
+    Row("When I mount, wear", function() return SetName(char.mountSet) end,
+        "Puts this profile on when you mount up. What you wore before goes back on when you get off. Ranked swap pauses while you ride. A trinket you picked yourself always wins.",
+        function(back) char.mountSet = Ease.StepSet(char.mountSet, back, 4) end)
     Row("After combat, wear", function() return SetName(char.afterSet) end,
         "Puts this profile on when a fight ends, so you're ready for the next one. Not used while Ranked is on.",
         function(back) char.afterSet = Ease.StepSet(char.afterSet, back) end)
@@ -4890,7 +4945,7 @@ function Make.All()
         gear.turning = db.motion
         Ease.Tip(self)
         GameTooltip:SetText("Settings")
-        Hint(GameTooltip, "Theme, background, stealth swaps, keys, trinket bag, size, demo")
+        Hint(GameTooltip, "Theme, background, stealth and mount swaps, keys, size, demo")
         if Ease.News.Out() then GameTooltip:AddLine("Version " .. Ease.News.Out() .. " is out. How to update is in here.", 1, .82, .4, true) end
         GameTooltip:Show()
     end)
@@ -5518,7 +5573,9 @@ function on.PLAYER_LOGIN()
     Refresh()
     -- Runs even while the panel is hidden, so ranked swaps keep working.
     Ease.News.Start()
+    C_Timer.After(3, function() HZ.rode = HZ.Mounted() end) -- once the bags have loaded
     C_Timer.NewTicker(.5, function()
+        HZ.Ride()
         RankStep()
         if HasQueue() and not worker and not InFight() then StartWorker() end -- whatever event was missed
         RefreshRanks()
@@ -5596,7 +5653,7 @@ end
 -- a ready check is the last moment to fix your trinkets.
 function on.READY_CHECK()
     EndPractice("The demo stopped for a ready check.")
-    if InFight() or HasQueue() or RankPaused() then return end
+    if InFight() or HasQueue() or char.stealthSet and IsStealthed() then return end
     local text, button
     local which = IsInRaid and IsInRaid() and char.sets[5] and 5 or 2
     local set = not char.ranked and char.sets[which]

@@ -108,3 +108,15 @@ for style in STYLES:
         if name is None: break
     print(style,'news ran',case-1,'cases')
 assert not bad,f'{bad} news checks failed'
+
+# Mounting, each case in a fresh game.
+bad=0
+for style in STYLES:
+    for case in range(1,99):
+        L=lua51.LuaRuntime(); L.globals().LETTERS=width; L.globals().ADDON=src; L.execute(f"ARTFILES=setmetatable({{}},{{__index=function() return true end}}) STYLE='{style}' CASE={case}")
+        L.execute(open('tests/stub.lua').read())
+        try: name=L.execute(head+open('tests/tests_mount.lua').read())
+        except Exception as e: bad+=1; print('   FAILED mount',style,case,str(e).split('stack traceback')[0].strip()); continue
+        if name is None: break
+    print(style,'mount ran',case-1,'cases')
+assert not bad,f'{bad} mount checks failed'
