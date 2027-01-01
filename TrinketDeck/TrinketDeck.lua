@@ -1,4 +1,4 @@
--- Trinket Deck: a trinket manager for World of Warcraft: Forever.
+-- Trinket Helper: a trinket manager for World of Warcraft: Forever.
 -- Trinkets cannot be changed in combat. A pick made in combat waits, then goes
 -- on as soon as combat drops (Vanish, Feign Death, or the end of the fight).
 
@@ -884,6 +884,14 @@ do
     end
 end
 
+-- The title sits in the middle with the question mark and the gear beside it, and
+-- everything under it is nine lower, so nothing crowds the trinkets.
+for _, look in pairs(STYLES) do
+    look.title = { "CENTER", 0, look.title[3] }
+    look.slot.y, look.rank[2], look.main[2] = look.slot.y - 9, look.rank[2] - 9, look.main[2] + 9
+    for _, at in ipairs(look.sets) do at[2] = at[2] - 9 end
+end
+
 local function Skin(apply)
     table.insert(skins, apply)
     if T then apply(T) end
@@ -1413,7 +1421,7 @@ local MOVES = {
             if on then
                 Tween(main, "shout", .22, function(k)
                     main.title:ClearAllPoints()
-                    main.title:SetPoint("LEFT", main, "TOPLEFT", T.title[2] - 22 * (1 - EaseOut(k)), T.title[3] - 9)
+                    main.title:SetPoint("CENTER", main, "TOP", -12 * (1 - EaseOut(k)), T.title[3] - 8)
                 end)
             end
         end,
@@ -2973,7 +2981,7 @@ function Ease.Card(menu)
     caption:Hide()
     pointer:Hide()
     Play.Beacon(nil)
-    card.title:SetText(menu and "How Trinket Deck works" or "You're ready")
+    card.title:SetText(menu and "How Trinket Helper works" or "You're ready")
     card.words:SetText(menu and "Play with pretend trinkets and a pretend boss. Pick a part or play it all."
         or "Your own trinkets are back. What would you like to do first?")
     local rows = {}
@@ -3905,6 +3913,49 @@ function Ease.Slide(row, get, set, low, high, live)
     end)
 end
 
+-- Words that run from one colour into another, letter by letter. at: where the
+-- glint is on its way across.
+function Ease.Flare(f, words, from, to, at)
+    local out, n = {}, #words
+    for i = 1, n do
+        local k = EaseBoth((i - 1) / math.max(1, n - 1))
+        local glint = at and math.max(0, 1 - math.abs(i - at) / 2.5) or 0
+        local c = {}
+        for j = 1, 3 do
+            local v = from[j] + (to[j] - from[j]) * k
+            c[j] = math.floor(math.min(1, v + (1 - v) * glint) * 255 + .5)
+        end
+        out[i] = string.format("|cff%02x%02x%02x%s|r", c[1], c[2], c[3], words:sub(i, i))
+    end
+    f.plain = words
+    f:SetTextColor(1, 1, 1)
+    f:SetText(table.concat(out))
+end
+function Ease.Accent()
+    return T.fine and T.slot.wait or T == STYLES.rogue and GREEN or T == STYLES.strike and T.colors.teal or T.colors.gold
+end
+function Ease.Title(at)
+    local fight = InFight()
+    local to = fight and IVORY or Ease.Accent()
+    Ease.Flare(main.title, fight and "In combat" or sim and "Demo" or "Trinket Helper", fight and T.colors.fight or T.calm, to, at)
+    local c = fight and T.colors.fight or to
+    main.title.line:SetVertexColor(c[1], c[2], c[3])
+    main.title.glow:SetVertexColor(c[1], c[2], c[3])
+end
+-- Every eight seconds a glint runs over the name.
+function Ease.Glint()
+    local t = clock % 8
+    if t < 1.1 then
+        Ease.glinting = true
+        Ease.Title(-3 + t / 1.1 * (#main.title.plain + 6))
+        main.title.line:SetAlpha(.75 + .25 * math.sin(t / 1.1 * math.pi))
+    elseif Ease.glinting then
+        Ease.glinting = nil
+        Ease.Title()
+        main.title.line:SetAlpha(.75)
+    end
+end
+
 function Make.Options()
     options = CreateFrame("Frame", "TrinketDeckOptions", UIParent)
     options:SetSize(302, 250)
@@ -3917,7 +3968,7 @@ function Make.Options()
     AddOpening(options)
     local title = Text(options, 14, "bold")
     title:SetPoint("LEFT", options, "TOPLEFT", 26, -25)
-    title:SetText("Trinket Deck settings")
+    options.title = title
     options.rows = {}
     -- The looks, three to a row. The first three suit anyone; then one for each class.
     options.styles = {}
@@ -4075,6 +4126,7 @@ end
 
 RefreshOptions = function()
     if not options then return end
+    Ease.Flare(options.title, "Trinket Helper settings", T.calm, Ease.Accent())
     for _, b in ipairs(options.rows) do
         if b.action then
             b.label:SetText(b.getLabel())
@@ -4465,7 +4517,7 @@ function Make.Minimap()
     end)
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:SetText("Trinket Deck")
+        GameTooltip:SetText("Trinket Helper")
         Hint(GameTooltip, "Left-click: show or hide the panel")
         Hint(GameTooltip, "Right-click: settings")
         Hint(GameTooltip, "Drag: move this button")
@@ -4528,7 +4580,7 @@ ApplyStyle = function(key)
     rankButton:SetPoint("TOPLEFT", T.rank[1], T.rank[2])
     main.gear:SetSize(T.gear[3], T.gear[3])
     main.gear:ClearAllPoints()
-    main.gear:SetPoint("TOPLEFT", T.gear[1], T.gear[2])
+    main.gear:SetPoint("CENTER", main, "TOP", 81, T.title[3] - 8)
     status:ClearAllPoints()
     local side = T == STYLES.strike and 8 or 22
     status:SetPoint("TOPLEFT", bench, "BOTTOMLEFT", side, look.tail - look.footY)
@@ -4573,6 +4625,7 @@ local function Idle(dt)
         local shift = -clock * 1.6 % 1
         main.stripes:SetTexCoord(shift, shift + 300 / 34, 0, 1)
     end
+    Ease.Glint()
     main.help.halo:SetShown(not db.toured)
     if not db.toured then main.help.halo:SetAlpha(.35 + .3 * math.sin(clock * 2.6)) end
     if main.gear.turning then
@@ -4668,16 +4721,16 @@ function Make.Mini()
     Skin(function()
         mini:ClearAllPoints()
         local inset = T == STYLES.strike and 0 or 9 -- its trinkets lean out further
-        mini:SetPoint("TOPLEFT", main, "TOPLEFT", inset, inset == 0 and -28 or -25)
-        mini:SetPoint("BOTTOMRIGHT", main, "TOPRIGHT", -inset, -133)
+        mini:SetPoint("TOPLEFT", main, "TOPLEFT", inset, inset == 0 and -37 or -34)
+        mini:SetPoint("BOTTOMRIGHT", main, "TOPRIGHT", -inset, -142)
         art:SetShown(T ~= STYLES.float)
         art.band:Hide()
         mini:EnableMouse(T ~= STYLES.float)
     end)
     -- What just happened, under the small panel, for as long as the big one shows it.
     local below = CreateFrame("Frame", nil, mini)
-    below:SetPoint("TOPLEFT", main, "TOPLEFT", 18, -138)
-    below:SetPoint("TOPRIGHT", main, "TOPRIGHT", -18, -138)
+    below:SetPoint("TOPLEFT", main, "TOPLEFT", 18, -147)
+    below:SetPoint("TOPRIGHT", main, "TOPRIGHT", -18, -147)
     below:SetHeight(30)
     mini.words = Text(below, 11, "label")
     mini.words:SetPoint("TOPLEFT")
@@ -4692,7 +4745,7 @@ function Make.Mini()
     Ease.fold = fold
     fold:SetFrameLevel(main:GetFrameLevel() + 16)
     fold:SetSize(40, 14)
-    fold:SetPoint("CENTER", main, "TOP", 0, -118)
+    fold:SetPoint("CENTER", main, "TOP", 0, -127)
     fold:RegisterForClicks("AnyUp")
     fold.arrow = Art(fold, "ARTWORK", "chevron")
     fold.arrow:SetPoint("CENTER")
@@ -4728,7 +4781,7 @@ function Ease.Fold(on)
     Ease.mini:SetShown(db.mini)
     Ease.fold.arrow:SetRotation(math.rad(db.mini and -90 or 90))
     -- Only what shows has to stay on the screen.
-    if not InCombatLockdown() then main:SetClampRectInsets(0, 0, db.mini and -25 or 0, db.mini and 45 or 0) end
+    if not InCombatLockdown() then main:SetClampRectInsets(0, 0, db.mini and -34 or 0, db.mini and 45 or 0) end
     Ease.MiniWords()
     if db.mini and Moving() then
         Tween(Ease.mini, "come", .25, function(k) Ease.mini:SetAlpha(EaseOut(k)) end)
@@ -4783,7 +4836,7 @@ function Make.All()
     Make.Mini()
     grab:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Trinket Deck")
+        GameTooltip:SetText("Trinket Helper")
         Hint(GameTooltip, db.locked and "Locked in place. Unlock it in settings." or "Drag to move")
         GameTooltip:Show()
     end)
@@ -4791,10 +4844,22 @@ function Make.All()
     local words = CreateFrame("Frame", nil, grab)
     words:SetFrameLevel(main:GetFrameLevel() + 16)
     words:EnableMouse(false)
-    main.title = Text(words, 13, "bold")
+    main.title = Text(words, 14, "bold")
+    main.title.plain = ""
+    -- A soft light behind the name and a fine line under it, thin at both ends.
+    main.title.glow = Art(words, "BACKGROUND", "F_mote")
+    main.title.glow:SetPoint("CENTER", main.title)
+    main.title.glow:SetSize(150, 34)
+    main.title.glow:SetBlendMode("ADD")
+    main.title.glow:SetAlpha(.2)
+    main.title.line = Art(words, "ARTWORK", "F_mote")
+    main.title.line:SetPoint("CENTER", main.title, "CENTER", 0, -12)
+    main.title.line:SetSize(132, 3)
+    main.title.line:SetAlpha(.75)
 
     local gear = CreateFrame("Button", nil, main)
     main.gear = gear
+    gear:SetFrameLevel(main:GetFrameLevel() + 17) -- over the title's drag area
     gear.cog = Art(gear, "ARTWORK", "gear")
     gear.cog:SetAllPoints()
     Skin(function() gear.cog:SetVertexColor(unpack(T == STYLES.rogue and { .72, .74, .62 } or IVORY)) end)
@@ -4811,12 +4876,12 @@ function Make.All()
     -- The way to the demo. It glows until you've been there once.
     local help = CreateFrame("Button", "TrinketDeckHelp", main)
     main.help = help
+    help:SetFrameLevel(main:GetFrameLevel() + 17)
     help:RegisterForClicks("AnyUp")
     help.rim = Art(help, "ARTWORK", "F_ring")
     help.rim:SetPoint("CENTER")
-    help.mark = Text(help, 12, "bold")
-    help.mark:SetPoint("CENTER", .5, 0)
-    help.mark:SetText("?")
+    help.mark = Art(help, "OVERLAY") -- a picture, so no font can push it off centre
+    help.mark:SetPoint("CENTER")
     help.halo = Art(help, "BACKGROUND", "F_mote")
     help.halo:SetPoint("CENTER")
     help.halo:SetSize(36, 36)
@@ -4826,10 +4891,12 @@ function Make.All()
         local c = T == STYLES.rogue and { .72, .74, .62 } or IVORY
         help:SetSize(T.gear[3] + 2, T.gear[3] + 2)
         help:ClearAllPoints()
-        help:SetPoint("TOPLEFT", T.gear[1] - T.gear[3] - 8, T.gear[2] + 1)
+        help:SetPoint("CENTER", main, "TOP", -81, T.title[3] - 8)
         help.rim:SetSize(T.gear[3] + 4, T.gear[3] + 4)
         help.rim:SetVertexColor(unpack(c))
-        help.mark:SetTextColor(unpack(c))
+        help.mark:SetTexture(ART .. "q_" .. T.bold:gsub("%.ttf$", ""))
+        help.mark:SetSize(T.gear[3] * .8, T.gear[3] * .8)
+        help.mark:SetVertexColor(unpack(c))
         help.halo:SetVertexColor(unpack(T.fine and T.slot.wait or T == STYLES.strike and RED or T == STYLES.rogue and GREEN or TEAL))
     end)
     help:SetScript("OnClick", function(self)
@@ -4979,8 +5046,7 @@ Refresh = function()
     if not main or not status or not ranks then return end
     local fight = InFight()
     HZ.fight = fight -- G21
-    main.title:SetText(fight and "In combat" or sim and "Demo" or "Trinkets")
-    main.title:SetTextColor(unpack(fight and T.colors.fight or T.calm))
+    Ease.Title()
     if wasFight ~= fight then
         if wasFight ~= nil then T.moves.fight(fight) end
         wasFight = fight
