@@ -1,0 +1,84 @@
+name: Release
+
+# Pushing a new version number to main tests it, builds it and publishes it.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      fresh: ${{ steps.v.outputs.fresh }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 tools/build.py)
+          git diff --exit-code TrinketHelper/Changelog.lua || { echo "::error::Run tools/build.py and commit TrinketHelper/Changelog.lua"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" >/dev/null 2>&1; then echo "fresh=false"; else echo "fresh=true"; fi >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        what:
+          - ONLY=float,rogue,strike python3 tests/run.py
+          - ONLY=warrior,paladin,hunter python3 tests/run.py
+          - ONLY=razor,priest,shaman python3 tests/run.py
+          - ONLY=mage,warlock,druid python3 tests/run.py
+          - python3 tests/fit.py
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install lupa pillow
+      - run: ${{ matrix.what }}
+
+  release:
+    needs: [version, test]
+    if: needs.version.outputs.fresh == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 tools/build.py)
+          gh release create "v$version" "dist/TrinketHelper-$version.zip" dist/release.json \
+            --target "$GITHUB_SHA" --title "Trinket Helper $version" --notes-file dist/notes.md --latest
+
+  updater:
+    # The real updater, on real Windows, from a pretend old version.
+    needs: [version, release]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: |
+          $dir = "$env:RUNNER_TEMP\AddOns\TrinketHelper"
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\AddOns" | Out-Null
+          Copy-Item TrinketHelper $dir -Recurse
+          (Get-Content "$dir\TrinketHelper.toc") -replace '^## Version:.*', '## Version: 0.0.1' | Set-Content "$dir\TrinketHelper.toc"
+          Set-Content "$dir\art\leftover.tga" 'old'
+          '' | cmd /c "`"$dir\Update Trinket Helper.cmd`""
+          if (-not (Select-String -Path "$dir\TrinketHelper.toc" -SimpleMatch '## Version: ${{ needs.version.outputs.version }}' -Quiet)) { throw 'The updater did not install the new version' }
+          if (Test-Path "$dir\art\leftover.tga") { throw 'An old picture was left behind' }

@@ -1,9 +1,0 @@
-## Interface: 16001
-## Title: Trinket Helper
-## Notes: See every trinket at once, pick which one it replaces, and line swaps up mid-fight.
-## Version: 0.10.1
-## IconTexture: Interface\AddOns\TrinketDeck\art\icon
-## SavedVariables: TrinketDeckDB
-## SavedVariablesPerCharacter: TrinketDeckCharDB
-
-TrinketDeck.lua

@@ -6,7 +6,7 @@ local TOP, BOTTOM = 13, 14
 local SLOT_NAME = { [TOP] = "top", [BOTTOM] = "bottom" }
 local MAX_SPOTS, COLS = 36, 6
 local SET_NAMES = { "Opener", "Fight", "Escape", "Travel", "Raid" } -- and a sixth, if you add one
-local ART = "Interface\\AddOns\\TrinketDeck\\art\\"
+local ART = "Interface\\AddOns\\TrinketHelper\\art\\"
 local EMPTY = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Trinket"
 -- Filled in by the chosen style.
 local GOLD, TEAL, GREY, IVORY = { 1, 1, 1 }, { 1, 1, 1 }, { 1, 1, 1 }, { 1, 1, 1 }
@@ -35,10 +35,10 @@ local layoutPending, keysPending, shownPending = false, false, false
 local Make = {}             -- everything that builds the windows
 local ApplyStyle, stylePending, EndPractice, SetPanelShown, SetBinding, StartPractice
 local Refresh, Process, ApplyLayout, ApplyKeys, RefreshOptions, StartWorker, RankStep, RefreshRanks
-local Ease = {}             -- COMPASS: the helpers behind all six COMPASS changes
+local Ease = {}             -- helpers for help, settings, profiles and the demo
 
-local HZ = {}               -- HORIZON: small helpers shared across sections
-local Pixel = {} -- PIXEL: everything added sits in this one table
+local HZ = {}               -- helpers for putting trinkets on
+local Pixel = {} -- helpers for drawing and motion
 
 ---------------------------------------------------------------- helpers
 
@@ -117,10 +117,10 @@ local function Scan()
     for _, id in ipairs(char.order) do
         if Owned(id) then table.insert(order, id) end
     end
-    Ease.FollowKeys() -- COMPASS 2
+    Ease.FollowKeys()
 end
 
--- COMPASS 2: a key belongs to a trinket, not to a place in the row. When the
+-- a key belongs to a trinket, not to a place in the row. When the
 -- row shifts (a trinket banked, or dragged elsewhere) its key moves with it.
 function Ease.FollowKeys()
     if not char.keyItem or not next(char.keyItem) or binding or InCombatLockdown() then return end
@@ -132,7 +132,7 @@ function Ease.FollowKeys()
     if changed then ApplyKeys() end
 end
 
--- COMPASS 2: keys set before this version pointed at a place. Give them to
+-- keys set before this version pointed at a place. Give them to
 -- whatever sits there now.
 function Ease.AdoptKeys()
     for key, name in pairs(char.keys) do
@@ -141,7 +141,7 @@ function Ease.AdoptKeys()
     end
 end
 
--- COMPASS 2: names of keys, short enough for the corner of a tile.
+-- names of keys, short enough for the corner of a tile.
 Ease.KEYS = { PAGEUP = "PU", PAGEDOWN = "PD", HOME = "Hm", END = "En", INSERT = "In", DELETE = "De", SPACE = "Sp",
     BACKSPACE = "Bk", TAB = "Tb", CAPSLOCK = "Cp", ENTER = "Et", PRINTSCREEN = "Ps", SCROLLLOCK = "Sl", PAUSE = "Pa",
     NUMLOCK = "Nl", UP = "Up", DOWN = "Dn", LEFT = "Lt", RIGHT = "Rt", NUMPADPLUS = "N+", NUMPADMINUS = "N-",
@@ -155,7 +155,7 @@ function Ease.ShortKey(key)
     return Ease.KEYS[base] and mods .. Ease.KEYS[base] or nil
 end
 
--- COMPASS 2: a spare's key stays inside its tile and off its rank number.
+-- a spare's key stays inside its tile and off its rank number.
 function Ease.FitKey(b)
     local f, words = b.key, b.key:GetText() or ""
     local ranked = (b.rank:GetText() or "") ~= ""
@@ -175,7 +175,7 @@ end
 -- Spare trinkets can all live in one bag. Moves one item per step.
 local function GatherStep()
     if sim or not char.bag then return false end
-    if GetCursorInfo() or SpellIsTargeting and SpellIsTargeting() then return true end -- G21
+    if GetCursorInfo() or SpellIsTargeting and SpellIsTargeting() then return true end
     gatherSteps = gatherSteps + 1
     if gatherSteps > 40 then return false end
     for _, home in pairs(bags) do
@@ -197,15 +197,15 @@ end
 
 ---------------------------------------------------------------- swapping
 
--- HORIZON 2: what this add-on asked for lately, so a trinket put on any other
+-- what this add-on asked for lately, so a trinket put on any other
 -- way (from the bags or the character window) can be told apart.
 HZ.sent, HZ.lastWorn, HZ.readAt = {}, {}, {}
 function HZ.Sent(slot, id) HZ.sent[slot] = { id, GetTime() } end
 
--- HORIZON 3: nothing can be put on in the middle of a cast.
+-- nothing can be put on in the middle of a cast.
 function HZ.Casting()
     if sim then return false end
-    if SpellIsTargeting and SpellIsTargeting() then return true end -- G21: a poison or Disenchant would hit the trinket
+    if SpellIsTargeting and SpellIsTargeting() then return true end -- a poison or Disenchant would hit the trinket
     for _, info in ipairs({ UnitCastingInfo or false, UnitChannelInfo or false }) do
         local name = info and info("player")
         if issecretvalue and issecretvalue(name) then return false end
@@ -214,7 +214,7 @@ function HZ.Casting()
     return false
 end
 
--- G21: on a vanilla client a feigning hunter counts as dead, which kept a
+-- on a vanilla client a feigning hunter counts as dead, which kept a
 -- Feign Death swap from ever going on.
 function HZ.Dead()
     if not UnitIsDeadOrGhost("player") then return false end
@@ -224,7 +224,7 @@ function HZ.Dead()
     return not (auras and auras.GetPlayerAuraBySpellID and auras.GetPlayerAuraBySpellID(5384))
 end
 
--- G21: a trinket the game refuses twice in a row (level, class, only one like it
+-- a trinket the game refuses twice in a row (level, class, only one like it
 -- allowed) sits out for 5 seconds, then 10, 20 and so on, so the next in the ranking gets on.
 HZ.fails, HZ.rest = {}, {}
 function HZ.Refused()
@@ -238,7 +238,7 @@ function HZ.Refused()
 end
 function HZ.Resting(id) return not sim and (HZ.rest[id] or 0) > GetTime() end
 
--- G21: a trinket that binds when worn asks first. Ask once, wait for the answer,
+-- a trinket that binds when worn asks first. Ask once, wait for the answer,
 -- and take No for an answer. True while the question is open.
 function HZ.Asking()
     local ask = HZ.ask
@@ -270,7 +270,7 @@ end
 local function FinishSlot(slot)
     local id = queue[slot]
     ClearSlot(slot)
-    HZ.fails[id], HZ.rest[id] = nil, nil -- G21
+    HZ.fails[id], HZ.rest[id] = nil, nil
     tries = 0
     Say(ItemName(id) .. " is on (" .. SLOT_NAME[slot] .. ").", TEAL)
     if char.bag then gathering, gatherSteps = true, 0 end
@@ -281,7 +281,7 @@ Process = function()
         if queue[slot] and Worn(slot) == queue[slot] then FinishSlot(slot) end
     end
     if not HasQueue() or InFight() or not sim and HZ.Dead() then return end
-    if HZ.Casting() then return end -- HORIZON 3: wait, and don't count it as a failed try
+    if HZ.Casting() then return end -- wait, and don't count it as a failed try
 
     for _, slot in ipairs({ TOP, BOTTOM }) do
         if queue[slot] and not Owned(queue[slot]) then
@@ -291,7 +291,7 @@ Process = function()
     end
 
     if sim then return sim.PutOn() end
-    if HZ.Asking() then return end -- G21
+    if HZ.Asking() then return end
 
     -- Trading places between the two worn slots comes first and goes alone.
     for _, slot in ipairs({ TOP, BOTTOM }) do
@@ -299,7 +299,7 @@ Process = function()
         if id and not bags[id] then
             if GetCursorInfo() or IsInventoryItemLocked(TOP) or IsInventoryItemLocked(BOTTOM) then return end
             tries = tries + 1
-            HZ.Sent(slot, id) -- HORIZON 2
+            HZ.Sent(slot, id)
             HZ.Sent(Other(slot), Worn(slot))
             PickupInventoryItem(Other(slot))
             PickupInventoryItem(slot)
@@ -312,11 +312,11 @@ Process = function()
     for _, slot in ipairs({ TOP, BOTTOM }) do
         local home = queue[slot] and bags[queue[slot]]
         if home and not home.locked and not IsInventoryItemLocked(slot) then
-            HZ.Sent(slot, queue[slot]) -- HORIZON 2
+            HZ.Sent(slot, queue[slot])
             C_Item.EquipItemByName(home.link, slot)
             home.locked = true
             sent = true
-            if home.bound == false then -- G21: one question at a time
+            if home.bound == false then -- one question at a time
                 HZ.ask = { slot = slot, id = queue[slot] }
                 break
             end
@@ -334,7 +334,7 @@ StartWorker = function()
             if tries >= 16 then
                 Say(char.ranked and not HasManual() and "That swap was blocked. Trying again soon."
                     or "The game wouldn't let me put that on.", GOLD)
-                HZ.Refused() -- G21
+                HZ.Refused()
                 ClearQueue()
                 tries = 0
                 rankRetryAt = GetTime() + 5
@@ -396,7 +396,7 @@ end
 local effectTimes = {}
 local function EffectTime(id)
     if effectTimes[id] then return effectTimes[id] end
-    if (HZ.readAt[id] or -9) > GetTime() - 5 then return 0 end -- G21: nothing found just now
+    if (HZ.readAt[id] or -9) > GetTime() - 5 then return 0 end -- nothing found just now
     local data = C_TooltipInfo and C_TooltipInfo.GetItemByID(id)
     if not data or not data.lines or #data.lines < 2 then return 0 end -- not loaded yet
     local best = 0
@@ -417,7 +417,7 @@ local function EffectTime(id)
             end
         end
     end
-    if best > 0 then effectTimes[id] = best else HZ.readAt[id] = GetTime() end -- G21: the text can load late
+    if best > 0 then effectTimes[id] = best else HZ.readAt[id] = GetTime() end -- the text can load late
     return best
 end
 
@@ -437,7 +437,7 @@ local function Hold(slot, id)
     hold[slot] = char.ranked and id and { id = id, start = (CooldownOf(id)) } or nil
 end
 
--- HORIZON 2: with ranked on, a trinket you put on yourself outside this panel
+-- with ranked on, a trinket you put on yourself outside this panel
 -- counts as a hand pick. Before, ranked swap took it straight off again.
 function HZ.NoticeOutside(changed)
     if sim then return end
@@ -516,7 +516,7 @@ RankStep = function()
     for _, wantReady in ipairs({ true, false }) do
         for _, id in ipairs(char.rank) do
             if #best == #free then break end
-            if Owned(id) and not taken[id] and (not HZ.Resting(id) or Worn(TOP) == id or Worn(BOTTOM) == id) then -- G21
+            if Owned(id) and not taken[id] and (not HZ.Resting(id) or Worn(TOP) == id or Worn(BOTTOM) == id) then
                 local _, left = CooldownOf(id)
                 if (left <= EQUIP_LOCK) == wantReady then table.insert(best, id) end
             end
@@ -564,7 +564,7 @@ end
 local function SetRanked(on)
     char.ranked = on
     wipe(hold)
-    HZ.NoteWorn() -- HORIZON 2: what's on already isn't a hand pick
+    HZ.NoteWorn() -- what's on already isn't a hand pick
     rankRetryAt = 0
     for _, slot in ipairs({ TOP, BOTTOM }) do
         if auto[slot] then ClearSlot(slot) end
@@ -592,7 +592,7 @@ end
 local function RanksChanged()
     Click(true)
     rankRetryAt = 0
-    wipe(HZ.rest) -- G21: you changed the list, so try them all again
+    wipe(HZ.rest) -- you changed the list, so try them all again
     RankStep()
     Go()
 end
@@ -608,7 +608,7 @@ local function Pick(id, slot)
     local stuck = Locked(slot) and slot or LockedSlot(id) == Other(slot) and Other(slot)
     if stuck then
         Say("The " .. SLOT_NAME[stuck] .. " slot is locked. Click its padlock to unlock.", GOLD)
-        Pixel.Refuse(stuck) -- PIXEL 3
+        Pixel.Refuse(stuck)
         return
     end
     for _, s in ipairs({ TOP, BOTTOM }) do
@@ -625,16 +625,16 @@ local function Pick(id, slot)
     end
     if queue[Other(slot)] == id then ClearSlot(Other(slot)) end
     queue[slot] = id
-    char.before = nil -- COMPASS 3
+    char.before = nil
     Hold(slot, id)
     Click(true)
     if InFight() then Say(WaitingText(), GOLD)
-    elseif HZ.Casting() then Say("Lined up. Goes on when your cast ends.", GOLD) -- HORIZON 3
+    elseif HZ.Casting() then Say("Lined up. Goes on when your cast ends.", GOLD)
     elseif not sim and HZ.Dead() then Say("Lined up. Goes on when you're alive again.", GOLD) end
     Go()
 end
 
--- COMPASS 3: clicking a pair again takes it back. Lined up in a fight, it is
+-- clicking a pair again takes it back. Lined up in a fight, it is
 -- called off. Already on, what you wore before it goes back on.
 function Ease.PairOn(set)
     for _, slot in ipairs({ TOP, BOTTOM }) do
@@ -667,7 +667,7 @@ local function WearSet(index, byRule)
         return
     end
     if byRule and HasManual() then return end -- your own pick wins
-    local back -- COMPASS 3
+    local back
     if not byRule then
         if Ease.PairWaiting(set) then
             ClearQueue()
@@ -691,7 +691,7 @@ local function WearSet(index, byRule)
     for _, slot in ipairs({ TOP, BOTTOM }) do
         local id = set[slot]
         if back and Managed(slot) then
-            hold[slot] = nil -- COMPASS 3: the ranking takes this slot back
+            hold[slot] = nil -- the ranking takes this slot back
         elseif id and not Owned(id) then
             missing = id
         elseif id and not Locked(slot) and LockedSlot(id) ~= Other(slot) then
@@ -702,7 +702,7 @@ local function WearSet(index, byRule)
         end
     end
     if not byRule then Click(true) end
-    -- COMPASS 3
+
     if back then
         char.before = nil
         if char.ranked then RankStep() end
@@ -733,7 +733,7 @@ local function SaveSet(index)
     else
         Say(SET_NAMES[index] .. " saved with what you're wearing.", TEAL)
         Click(true)
-        Pixel.Saved(index) -- PIXEL 6
+        Pixel.Saved(index)
     end
     Refresh()
 end
@@ -1051,7 +1051,7 @@ end
 -- No word sticks out of its box. The game draws letters in whole pixels, rounded
 -- up, so words come out wider than the font says and differ from screen to
 -- screen. So the game measures them here. One that doesn't fit is made to fit at
--- once and written down in TrinketDeckDB.misfits. The same watch runs in every
+-- once and written down in TrinketHelperDB.misfits. The same watch runs in every
 -- test, where it may never find one.
 
 local function Fine(...)
@@ -1071,7 +1071,7 @@ local function BoxOf(f)
 end
 
 local function NoteMisfit(words, over, what)
-    local version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("TrinketDeck", "Version") or "?"
+    local version = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("TrinketHelper", "Version") or "?"
     if not db.misfits or db.misfitsOf ~= version then db.misfits, db.misfitsOf = {}, version end
     local key = db.style .. ": " .. words
     for _, m in ipairs(db.misfits) do
@@ -1777,8 +1777,8 @@ local function PlaySwap(b, old, new)
         moves.land(b)
     end
     if new and T.fine then return Pixel.Change(b, old, new, into) end
-    if not new then b.icon:SetAlpha(1) return end -- PIXEL 5: an emptied slot mustn't stay invisible
-    -- PIXEL 5: when the two worn trinkets trade places, they cross over.
+    if not new then b.icon:SetAlpha(1) return end -- an emptied slot mustn't stay invisible
+    -- when the two worn trinkets trade places, they cross over.
     local across = equipped[Other(b.slot)]
     if db.style ~= "rogue" and not bags[new] and old and Worn(across.slot) == old then
         b.icon:SetAlpha(0)
@@ -1824,7 +1824,7 @@ local function AddOpening(window)
         if T then C_Timer.After(0, WatchWords) end
         Tween(window, "open", .18, function(k) window:SetAlpha(EaseOut(k)) end)
         if window.rows then Cascade(window.rows) end
-        Pixel.row = nil -- PIXEL 4: rows glide only while you watch
+        Pixel.row = nil -- rows glide only while you watch
     end)
 end
 
@@ -1833,7 +1833,7 @@ end
 local function KeyLabel(name)
     for key, target in pairs(char.keys) do
         if target == name then
-            if Ease.ShortKey(key) then return Ease.ShortKey(key) end -- COMPASS 2
+            if Ease.ShortKey(key) then return Ease.ShortKey(key) end
             return (key:gsub("SHIFT%-", "s"):gsub("CTRL%-", "c"):gsub("ALT%-", "a"):gsub("BUTTON", "M"):gsub("NUMPAD", "N"))
         end
     end
@@ -1927,7 +1927,7 @@ local function DressIcon(b, kind)
             b.rank:SetPoint("TOPLEFT", 4, -1)
         end
         b.key:ClearAllPoints()
-        b.keyState = nil -- COMPASS 2
+        b.keyState = nil
         b.key:SetPoint(kind == "slot" and "BOTTOM" or "TOPRIGHT", kind == "slot" and 0 or -2, kind == "slot" and (T.slot.tag and 18 or 6) or -1)
         if not T.slot.tag then -- no bar behind it, so it needs an outline
             b.tag.flags = "OUTLINE"
@@ -1992,7 +1992,7 @@ local function DrawWipe(b)
     local left = start and (start + duration - GetTime()) / duration or 0
     b.veil:SetShown(T.fine ~= nil and left > 0 and not b.working and not b.changing)
     local since = GetTime() - (b.fresh or 0)
-    if not T[b.kind].wipe or left <= 0 or since <= 0 or not b:IsShown() or b.working then -- PIXEL 1
+    if not T[b.kind].wipe or left <= 0 or since <= 0 or not b:IsShown() or b.working then
         b.wipe:Hide()
         return
     end
@@ -2023,7 +2023,7 @@ local function SetCooldown(b, start, duration)
     DrawWipe(b)
 end
 
--- COMPASS 4: help opens beside the panel, level with what you point at, so it
+-- help opens beside the panel, level with what you point at, so it
 -- never covers the trinkets or the window you're using.
 function Ease.Tip(owner)
     local home = owner
@@ -2051,7 +2051,7 @@ function Ease.Tip(owner)
     GameTooltip:SetPoint(onLeft and "TOPRIGHT" or "TOPLEFT", Ease.peg, onLeft and "TOPRIGHT" or "TOPLEFT", 0, 0)
 end
 
--- COMPASS 3: one trinket in the help, with its picture.
+-- one trinket in the help, with its picture.
 function Ease.TipItem(tip, label, id)
     local words = label .. ": " .. (id and "|T" .. ItemIcon(id) .. ":18:18:0:0:64:64:5:59:5:59|t " or "") .. ItemName(id)
     if id and not Owned(id) then tip:AddLine(words .. " (not with you)", 1, .5, .4) else tip:AddLine(words, 1, 1, 1) end
@@ -2063,7 +2063,7 @@ function Ease.KeepTip()
     Ease.Retip(hovered)
 end
 
--- COMPASS 3: after a click the help says what the next click does.
+-- after a click the help says what the next click does.
 -- The same for buttons that write their help themselves.
 function Ease.Retip(b)
     if hovered ~= b or binding or b.described then return end
@@ -2072,9 +2072,9 @@ function Ease.Retip(b)
     GameTooltip:Show()
 end
 
----------------------------------------------------------------- pixel
+---------------------------------------------------------------- extras
 
--- PIXEL 1: while a trinket's effect runs, its outline burns down like a fuse
+-- while a trinket's effect runs, its outline burns down like a fuse
 -- with the seconds left on it. The dark cooldown only covers it afterwards.
 Pixel.glow = { float = { .45, 1, .66 }, rogue = { 1, .47, .3 }, strike = { 1, .85, .16 } }
 for key, look in pairs(STYLES) do if look.fine then Pixel.glow[key] = look.slot.wait end end
@@ -2144,7 +2144,7 @@ function Pixel.Fuse(b)
     if b.fuseText:GetText() ~= words then b.fuseText:SetText(words) end
 end
 
--- PIXEL 2: a picture that follows the mouse while you drag, and an outline on
+-- a picture that follows the mouse while you drag, and an outline on
 -- the place it would land.
 function Pixel.BuildDrag()
     local d = CreateFrame("Frame", nil, UIParent)
@@ -2263,7 +2263,7 @@ function Pixel.Refuse(slot)
     end)
 end
 
--- PIXEL 4: rows of the ranked list glide to their new places.
+-- rows of the ranked list glide to their new places.
 function Pixel.PlaceRow(row, shift)
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", 22, -72 - (row.index - 1) * 26 + shift)
@@ -2303,7 +2303,7 @@ function Pixel.Glide()
     Pixel.moved = nil
 end
 
--- PIXEL 6: saving a pair sends both pictures into its button, so you see which
+-- saving a pair sends both pictures into its button, so you see which
 -- two it kept and where they went.
 function Pixel.Saved(index)
     local b = setButtons[index]
@@ -2324,7 +2324,7 @@ function Pixel.Saved(index)
 end
 
 local function Help(b, build)
-    b.help = build -- COMPASS 3
+    b.help = build
     b:HookScript("OnEnter", function(self)
         hovered = self
         Ease.Tip(self)
@@ -2446,7 +2446,7 @@ EndPractice = function(why)
     -- Names and settings go back to how you had them.
     for i = 1, 6 do SET_NAMES[i] = char.names[i] or Ease.PAIR_NAMES[i] end
     ClearTimings()
-    for slot, was in pairs(held) do if Worn(slot) == was.id then hold[slot] = was end end -- G21: still your pick
+    for slot, was in pairs(held) do if Worn(slot) == was.id then hold[slot] = was end end -- still your pick
     local sized = db.scale ~= kept.scale
     for key, value in pairs(kept) do if key ~= "style" then db[key] = value end end
     if sized then ApplyLayout() end
@@ -3108,13 +3108,13 @@ end
 
 local function BindKey(target, key)
     for old, name in pairs(char.keys) do
-        if name == target:GetName() then char.keys[old], char.keyItem[old] = nil, nil end -- COMPASS 2
+        if name == target:GetName() then char.keys[old], char.keyItem[old] = nil, nil end
     end
     if key then
         local replaced, mine = GetBindingAction(key), _G[char.keys[key] or ""]
         mine = mine and (mine.pair and SET_NAMES[mine.pair] or mine.slot and "the " .. SLOT_NAME[mine.slot] .. " slot" or mine.kind and ItemName(mine.id) or "another button")
         char.keys[key] = target:GetName()
-        char.keyItem[key] = target.kind == "spot" and target.id or nil -- COMPASS 2
+        char.keyItem[key] = target.kind == "spot" and target.id or nil
         if mine then
             Say(key .. " set. It was on " .. mine .. ".", GOLD)
         elseif replaced and replaced ~= "" then
@@ -3173,7 +3173,7 @@ end
 
 ---------------------------------------------------------------- building
 
--- COMPASS 1: point at a spare or a pair and the worn slots show it, see-through,
+-- point at a spare or a pair and the worn slots show it, see-through,
 -- where a click would put it. Hold Shift and it moves to the bottom slot.
 function Ease.BuildAim(b)
     b.aim = b.art:CreateTexture(nil, "ARTWORK", nil, 1)
@@ -3243,11 +3243,11 @@ function Ease.Watch()
             worn.aimLit:SetShown(id and true or false)
         end
     end
-    -- COMPASS 6: the window rejoins the panel once the mouse has left it.
+    -- the window rejoins the panel once the mouse has left it.
     if Ease.pinned and not options:IsMouseOver() then Ease.Unpin() end
 end
 
--- COMPASS 1: the help on a spare says what is true right now.
+-- the help on a spare says what is true right now.
 function Ease.SpotTip(tip, id)
     local slot = Worn(TOP) == id and TOP or Worn(BOTTOM) == id and BOTTOM
     if slot then tip:AddLine("On now, " .. SLOT_NAME[slot] .. " slot", 1, 1, 1) end
@@ -3272,7 +3272,7 @@ function Make.Equipped(slot)
         "SecureActionButtonTemplate")
     b.slot = slot
     DressIcon(b, "slot")
-    Ease.BuildAim(b) -- COMPASS 1
+    Ease.BuildAim(b)
     b:RegisterForClicks("AnyUp", "AnyDown")
     b:SetAttribute("type1", "macro")
     b:SetAttribute("macrotext1", "/use " .. slot)
@@ -3305,7 +3305,7 @@ function Make.Equipped(slot)
         local corner = inner and "BOTTOMLEFT" or (T.fine or T == STYLES.rogue) and "BOTTOMRIGHT" or "TOPRIGHT"
         b.next:SetPoint(corner, inner and -n[3] or n[3], n[4])
     end)
-    Pixel.BuildFuse(b) -- PIXEL 1
+    Pixel.BuildFuse(b)
     Pixel.BuildFine(b)
     b:HookScript("PostClick", function(self, button, down)
         if down or BindingClick(self, button) then return end
@@ -3407,10 +3407,10 @@ function Make.Spot(index)
     b:SetScript("OnClick", function(self, button)
         if BindingClick(self, button) then return end
         if button == "RightButton" then return Describe(self, self.id) end
-        Pick(self.id, Ease.SlotFor(self.id, button == "LeftButton" and IsShiftKeyDown() and BOTTOM or TOP)) -- COMPASS 1
+        Pick(self.id, Ease.SlotFor(self.id, button == "LeftButton" and IsShiftKeyDown() and BOTTOM or TOP))
         Ease.Retip(self)
     end)
-    b:SetScript("OnDragStart", function(self) -- PIXEL 2
+    b:SetScript("OnDragStart", function(self)
         self.lifted = self.id -- the row can shift under the mouse meanwhile
         Pixel.Lift(self, self.id, function()
             for slot, worn in pairs(equipped) do
@@ -3421,7 +3421,7 @@ function Make.Spot(index)
         end)
     end)
     b:SetScript("OnDragStop", function(self)
-        Pixel.Drop(equipped[TOP]:IsMouseOver() or equipped[BOTTOM]:IsMouseOver() or SpotUnderMouse() ~= nil) -- PIXEL 2
+        Pixel.Drop(equipped[TOP]:IsMouseOver() or equipped[BOTTOM]:IsMouseOver() or SpotUnderMouse() ~= nil)
         -- Dropped on a worn trinket, it takes that slot. On another spare, they trade places.
         for slot, worn in pairs(equipped) do
             if worn:IsMouseOver() then return Pick(self.lifted, slot) end
@@ -3440,7 +3440,7 @@ function Make.Spot(index)
     end)
     Help(b, function(self, tip)
         tip:SetText(ItemName(self.id))
-        Ease.SpotTip(tip, self.id) -- COMPASS 1
+        Ease.SpotTip(tip, self.id)
         Hint(tip, "Drag: onto a slot, or to a new place here.  Right-click: description")
     end)
     b:Hide()
@@ -3473,7 +3473,7 @@ local function SmallButton(parent, name, width, height, tone)
     return b
 end
 
-Ease.SmallButton = SmallButton
+Ease.SmallButton, Ease.Panel, Ease.Text = SmallButton, Panel, Text
 
 -- An on/off switch whose knob slides across.
 local function Switch(parent)
@@ -3594,7 +3594,7 @@ function Make.Set(index)
     Skin(function()
         local look = T.sets
         b.bare = T == STYLES.float
-        b.w, b.fitState = look.w, nil -- COMPASS 5
+        b.w, b.fitState = look.w, nil
         b:SetSize(look.w, look.h)
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", look[index][1], look[index][2])
@@ -3616,15 +3616,15 @@ function Make.Set(index)
         Tone(b)
     end)
     b.width = 0
-    b.pair = index -- COMPASS 1
+    b.pair = index
     b:SetScript("OnClick", function(self, button)
         if BindingClick(self, button) then return end
         if not SET_NAMES[index] then return Ease.AddProfile() end
         if button == "LeftButton" then
             WearSet(index)
-            Ease.Retip(self) -- COMPASS 3
+            Ease.Retip(self)
         elseif button == "RightButton" and IsControlKeyDown() then
-            Ease.Rename(index) -- COMPASS 5
+            Ease.Rename(index)
         elseif button == "RightButton" then
             if char.sets[index] and not IsShiftKeyDown() then
                 Say("Hold Shift and right-click to save over " .. SET_NAMES[index] .. ".", GOLD)
@@ -3642,7 +3642,7 @@ function Make.Set(index)
         tip:SetText(SET_NAMES[index])
         local set = char.sets[index]
         if set then
-            -- COMPASS 3: pictures, what's missing, and what a click does right now
+            -- pictures, what's missing, and what a click does right now
             for _, slot in ipairs({ TOP, BOTTOM }) do Ease.TipItem(tip, slot == TOP and "Top" or "Bottom", set[slot]) end
             local back = Ease.PairBack(index)
             if Ease.PairWaiting(set) then
@@ -3663,12 +3663,12 @@ function Make.Set(index)
         else
             Hint(tip, "Right-click: save the two trinkets you're wearing now")
         end
-        Hint(tip, "Pencil: rename") -- COMPASS 5
+        Hint(tip, "Pencil: rename")
     end)
     setButtons[index] = b
 end
 
--- COMPASS 5: pairs can carry your own names. The box opens right on the button.
+-- pairs can carry your own names. The box opens right on the button.
 Ease.PAIR_NAMES = { unpack(SET_NAMES) }
 -- A name and its key share the button, smaller if they must.
 function Ease.FitPair(b)
@@ -3801,9 +3801,9 @@ function Ease.Rename(index, shown)
 end
 
 local function SetName(index) return index and SET_NAMES[index] or "Off" end
--- COMPASS 6: NextSet became Ease.StepSet, which also freed a local (the file is at its limit of 200).
+-- NextSet became Ease.StepSet, which also freed a local (the file is at its limit of 200).
 
--- COMPASS 6
+
 function Ease.StepSet(index, back)
     index = back and (index or #SET_NAMES + 1) - 1 or not back and (index or 0) + 1
     if SET_NAMES[index] and not char.sets[index] then
@@ -4013,7 +4013,7 @@ function Make.Options()
             b.arrow:SetPoint("RIGHT", -7, 0)
             b.arrow:SetAlpha(.6)
         end
-        -- COMPASS 6: right-click goes back a step, and the help keeps up with the value.
+        -- right-click goes back a step, and the help keeps up with the value.
         local function Explain(self)
             Ease.Tip(self)
             GameTooltip:SetText(b.getLabel())
@@ -4041,7 +4041,7 @@ function Make.Options()
     end, "Moves your spare trinkets into one bag, and returns them there after each swap. Bag 1 is the one next to your backpack.",
         function(back)
             repeat
-                local at = (char.bag or -1) + (back and -1 or 1) -- COMPASS 6
+                local at = (char.bag or -1) + (back and -1 or 1)
                 if at < -1 then at = 4 end
                 char.bag = at >= 0 and at <= 4 and at or nil
                 local slots = char.bag and C_Container.GetContainerNumSlots(char.bag) or 1
@@ -4061,7 +4061,7 @@ function Make.Options()
     Row("Size", function(at) return math.floor((at or db.scale) * 100 + .5) .. "%" end,
         "Makes the whole panel bigger or smaller, from 80% to 150%.")
     Ease.Slide(options.rows[#options.rows], function() return db.scale end, function(v, from)
-        -- COMPASS 6: what you clicked stays under the mouse while everything resizes.
+        -- what you clicked stays under the mouse while everything resizes.
         local x, y = from:GetCenter()
         local was = db.scale
         db.scale = v
@@ -4122,6 +4122,18 @@ function Make.Options()
         if binding then SetBinding(false) end
         options:Hide()
     end)
+    y = y - 2
+    Action(22, function() return "What's new" end,
+        "What changed in this version and the ones before it.",
+        function() Ease.News.ShowNotes() end)
+    Action(154, function() return Ease.News.Out() and "Get " .. Ease.News.Out() or "Get updates" end,
+        "An add-on can't go online, so it learns about new versions from people in your guild and group who have them. This shows the link, ready to copy.",
+        function() Ease.News.ShowLink() end)
+    y = y - 30
+    -- Which version this is.
+    options.foot = Text(options, 10, "window")
+    options.foot:SetPoint("TOP", 0, y - 2)
+    y = y - 14
     options:SetHeight(-y + 24)
 end
 
@@ -4131,7 +4143,7 @@ RefreshOptions = function()
     for _, b in ipairs(options.rows) do
         if b.action then
             b.label:SetText(b.getLabel())
-            Tone(b, binding and b == options.rows[#options.rows - 1] and "on" or "light")
+            Tone(b, (binding and b.title == "Set keys" or b.title:find("^Get") and Ease.News.Out()) and "on" or "light")
         elseif b.switch then
             b.switch.Set(b.isOn())
         else
@@ -4142,6 +4154,11 @@ RefreshOptions = function()
         end
     end
     for _, b in ipairs(options.styles) do Tone(b, b.style == db.style and "on" or "normal") end
+    local out = Ease.News.Out()
+    options.foot:SetText(out and "You have " .. Ease.News.Mine() .. ". Version " .. out .. " is out." or "Version " .. Ease.News.Mine())
+    options.foot:SetTextColor(unpack(out and Ease.Accent() or GREY))
+    main.gear.dot:SetShown(out ~= nil)
+    main.gear.dot:SetVertexColor(unpack(Ease.Accent()))
 end
 
 -- Opens a window on whichever side of the panel has room.
@@ -4155,7 +4172,7 @@ local function PlaceBeside(window)
     end
 end
 
-function Ease.Unpin() -- COMPASS 6
+function Ease.Unpin()
     Ease.pinned = nil
     if options:IsShown() then PlaceBeside(options) end
 end
@@ -4213,8 +4230,8 @@ function Make.RankRow(i)
         b:SetScript("OnClick", function(_, button) onClick(button); RanksChanged(); Ease.Reread(b) end)
         return b
     end
-    row.up = Small("Up", 26, -56, function() Pixel.moved = char.rank[i]; MoveRank(i, i - 1) end) -- PIXEL 4
-    row.down = Small("Dn", 26, -28, function() Pixel.moved = char.rank[i]; MoveRank(i, i + 1) end) -- PIXEL 4
+    row.up = Small("Up", 26, -56, function() Pixel.moved = char.rank[i]; MoveRank(i, i - 1) end)
+    row.down = Small("Dn", 26, -28, function() Pixel.moved = char.rank[i]; MoveRank(i, i + 1) end)
     row.remove = Small("X", 22, -4, function() table.remove(char.rank, i) end)
     row.lock = Small("Lock", 40, -86, function()
         local id = char.rank[i]
@@ -4254,12 +4271,12 @@ function Make.RankRow(i)
             end
         end
     end
-    row:SetScript("OnDragStart", function(self) Pixel.Lift(self, char.rank[i], RowUnderMouse) end) -- PIXEL 2
+    row:SetScript("OnDragStart", function(self) Pixel.Lift(self, char.rank[i], RowUnderMouse) end)
     row:SetScript("OnDragStop", function(self)
-        Pixel.Drop(RowUnderMouse() ~= nil) -- PIXEL 2
+        Pixel.Drop(RowUnderMouse() ~= nil)
         for _, other in ipairs(ranks.rows) do
             if other ~= self and other:IsShown() and other:IsMouseOver() then
-                Pixel.moved = char.rank[i] -- PIXEL 4
+                Pixel.moved = char.rank[i]
                 MoveRank(i, other.index)
                 return RanksChanged()
             end
@@ -4281,7 +4298,7 @@ function Make.RankAdd(i)
         GameTooltip:Hide()
         RanksChanged()
     end)
-    -- PIXEL 5: SetScript would throw away the hover growth DressIcon hooked on.
+    -- SetScript would throw away the hover growth DressIcon hooked on.
     b:HookScript("OnEnter", function(self)
         Ease.Tip(self)
         GameTooltip:SetText(ItemName(self.id))
@@ -4311,7 +4328,7 @@ function Make.Ranks()
     sub:SetText("Your best ready trinkets go on when combat ends.")
     for i = 1, MAX_RANKS do Make.RankRow(i) end
     ranks.keepTitle = Text(ranks, 11, "window")
-    ranks.keepTitle:SetPoint("BOTTOM", ranks, "TOPLEFT", 288, -71) -- PIXEL 4: same place, but not tied to a row that moves
+    ranks.keepTitle:SetPoint("BOTTOM", ranks, "TOPLEFT", 288, -71) -- same place, but not tied to a row that moves
     ranks.keepTitle:SetText("Keep on")
     ranks.addTitle = Text(ranks, 11, "window")
     Skin(function()
@@ -4356,7 +4373,7 @@ end
 
 RefreshRanks = function()
     if not ranks or not ranks:IsShown() then return end
-    Pixel.Glide() -- PIXEL 4
+    Pixel.Glide()
     for i, row in ipairs(ranks.rows) do
         local id = char.rank[i]
         row:SetShown(id ~= nil)
@@ -4607,7 +4624,7 @@ local function Idle(dt)
             Pose(b)
         end
         if b.next:IsShown() then
-            -- PIXEL 5: leave its size alone until it has finished arriving.
+            -- leave its size alone until it has finished arriving.
             if T == STYLES.float then b.next.dy = 2 + 2.5 * wave
             elseif not b.next.arriving and not T.fine then b.next.scale = 1.03 + .05 * wave end
             Pose(b.next)
@@ -4630,7 +4647,7 @@ local function Idle(dt)
     main.help.halo:SetShown(not db.toured)
     if not db.toured then main.help.halo:SetAlpha(.35 + .3 * math.sin(clock * 2.6)) end
     if main.gear.turning then
-        main.gear.angle = (main.gear.angle or 0) - 3 * dt -- PIXEL 5: same speed at any frame rate
+        main.gear.angle = (main.gear.angle or 0) - 3 * dt -- same speed at any frame rate
         main.gear.cog:SetRotation(main.gear.angle)
     end
 end
@@ -4670,15 +4687,15 @@ local function StartDriver()
     driver:SetScript("OnUpdate", function(_, dt)
         if #tweens > 0 or #bits > 0 then Animate(dt) else clock = clock + dt end
         if not main:IsVisible() then return end
-        for _, b in pairs(equipped) do Pixel.Fuse(b) end -- PIXEL 1
+        for _, b in pairs(equipped) do Pixel.Fuse(b) end
         if db.motion then Idle(dt) end
-        Ease.Watch() -- COMPASS 1
+        Ease.Watch()
         elapsed = elapsed + dt
         if elapsed < .2 then return end
         elapsed = 0
         WatchWords()
         Ease.MiniWords()
-        if HZ.fight ~= InFight() then Refresh() end -- G21: no event comes when only the combat flag changes
+        if HZ.fight ~= InFight() then Refresh() end -- no event comes when only the combat flag changes
         local now = GetTime()
         if not db.motion then
             for _, b in pairs(equipped) do DrawWipe(b) end
@@ -4864,12 +4881,17 @@ function Make.All()
     gear.cog = Art(gear, "ARTWORK", "gear32")
     gear.cog:SetAllPoints()
     Skin(function() gear.cog:SetVertexColor(unpack(T == STYLES.rogue and { .72, .74, .62 } or IVORY)) end)
+    gear.dot = Art(gear, "OVERLAY", "dot") -- there's a newer version
+    gear.dot:SetPoint("CENTER", gear, "TOPRIGHT", 0, 0)
+    gear.dot:SetSize(13, 13)
+    gear.dot:Hide()
     gear:SetScript("OnClick", ToggleOptions)
     gear:SetScript("OnEnter", function(self)
         gear.turning = db.motion
         Ease.Tip(self)
         GameTooltip:SetText("Settings")
         Hint(GameTooltip, "Theme, background, stealth swaps, keys, trinket bag, size, demo")
+        if Ease.News.Out() then GameTooltip:AddLine("Version " .. Ease.News.Out() .. " is out. The link is in here.", 1, .82, .4, true) end
         GameTooltip:Show()
     end)
     gear:SetScript("OnLeave", function() gear.turning = false; GameTooltip:Hide() end)
@@ -4994,11 +5016,11 @@ function Make.All()
         if hovered and hovered:GetName() then BindKey(hovered, WithModifiers(key)) end
     end)
 
-    Pixel.BuildDrag() -- PIXEL 2
+    Pixel.BuildDrag()
     Make.Options()
     Make.Ranks()
     Make.Minimap()
-    -- COMPASS 6: Esc closes these two like any other window in the game.
+    -- Esc closes these two like any other window in the game.
     if UISpecialFrames then
         for _, name in ipairs({ "TrinketDeckOptions", "TrinketDeckRanks" }) do table.insert(UISpecialFrames, name) end
     end
@@ -5042,7 +5064,7 @@ local wasFight
 Refresh = function()
     if not main or not status or not ranks then return end
     local fight = InFight()
-    HZ.fight = fight -- G21
+    HZ.fight = fight
     Ease.Title()
     if wasFight ~= fight then
         if wasFight ~= nil then T.moves.fight(fight) end
@@ -5084,7 +5106,7 @@ Refresh = function()
             Light(b, waiting and T.slot.wait or locked and (T.slot.locked or WHITE) or nil)
             if arrived then
                 local n = b.next
-                n.arriving = true -- PIXEL 5
+                n.arriving = true
                 Tween(n, "arrive", .4, function(k)
                     if k == 1 then n.arriving = false end
                     n.scale = strike and 1 or T.fine and .55 + .45 * EaseOut(k) or Spring(k)
@@ -5120,7 +5142,7 @@ Refresh = function()
             b.rank:SetText(rank or "")
             b.rank:SetAlpha(worn and .55 or 1)
             b.badge:SetShown(rank ~= nil and T.badge ~= nil)
-            Ease.FitKey(b) -- COMPASS 2
+            Ease.FitKey(b)
             if waiting ~= (b.waiting or false) then Light(b, waiting and T.spot.wait or nil) end
         end
     end
@@ -5165,7 +5187,7 @@ Refresh = function()
         b.key:SetText(KeyLabel(b:GetName()))
         b.pen.art:SetShown(SET_NAMES[i] ~= nil)
         b.pen:EnableMouse(SET_NAMES[i] ~= nil)
-        Ease.FitPair(b) -- COMPASS 5
+        Ease.FitPair(b)
         local on = set ~= nil
         for _, slot in ipairs({ TOP, BOTTOM }) do
             if set and set[slot] and Worn(slot) ~= set[slot] then on = false end
@@ -5191,7 +5213,7 @@ Refresh = function()
         if HasQueue() and not fight and not sim and HZ.Dead() then
             status:SetText("Lined up. Goes on when you're alive again.")
             status:SetTextColor(unpack(GOLD))
-        elseif HasQueue() and (fight or HZ.Casting()) then -- HORIZON 3: or casting
+        elseif HasQueue() and (fight or HZ.Casting()) then -- or casting
             status:SetText(fight and WaitingText() or "Lined up. Goes on when your cast ends.")
             status:SetTextColor(unpack(GOLD))
         else
@@ -5206,15 +5228,240 @@ Refresh = function()
 end
 end
 
+---------------------------------------------------------------- updates
+
+-- An add-on can't go online, so it can't fetch its own update. What it can do is
+-- ask the people around you: everyone who has Trinket Helper tells their guild and
+-- group which version they run, and whoever has an older one hears about it.
+Ease.News = { LINK = "github.com/Nullsec88/TrinketHelper/releases/latest", PREFIX = "TrinketHelper", told = {} }
+do
+    local News = Ease.News
+    local function Parts(text)
+        if type(text) ~= "string" then return end
+        local a, b, c = text:match("^(%d%d?%d?)%.(%d%d?%d?)%.(%d%d?%d?)$")
+        if a then return tonumber(a), tonumber(b), tonumber(c) end
+    end
+    function News.Newer(one, two) -- is one newer than two?
+        local a, b, c = Parts(one)
+        local x, y, z = Parts(two)
+        if not a or not x then return false end
+        if a ~= x then return a > x end
+        if b ~= y then return b > y end
+        return c > z
+    end
+    function News.Mine()
+        return C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("TrinketHelper", "Version") or "0.0.0"
+    end
+    -- The newest version heard of, if it's newer than yours.
+    function News.Out()
+        return db.newest and News.Newer(db.newest, News.Mine()) and db.newest or nil
+    end
+    local function Channels()
+        local list = {}
+        if IsInGuild and IsInGuild() then list[1] = "GUILD" end
+        if IsInGroup and IsInGroup(LE_PARTY_CATEGORY_INSTANCE or 2) then list[#list + 1] = "INSTANCE_CHAT"
+        elseif IsInRaid and IsInRaid() then list[#list + 1] = "RAID"
+        elseif IsInGroup and IsInGroup() then list[#list + 1] = "PARTY" end
+        return list
+    end
+    -- At most once every ten minutes in each place, and never in a fight.
+    function News.Tell()
+        if InCombatLockdown() or not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then return end
+        if C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then return end
+        for _, channel in ipairs(Channels()) do
+            if GetTime() - (News.told[channel] or -999) > 600 then
+                News.told[channel] = GetTime()
+                C_ChatInfo.SendAddonMessage(News.PREFIX, News.Mine(), channel)
+            end
+        end
+    end
+    function News.Heard(prefix, text, channel)
+        if issecretvalue and (issecretvalue(prefix) or issecretvalue(text)) then return end
+        if prefix ~= News.PREFIX or not Parts(text) then return end
+        local mine = News.Mine()
+        if not News.Newer(mine, text) then News.told[channel or ""] = GetTime() end -- said already, no need to repeat it
+        if News.Newer(mine, text) then
+            -- Someone has an older one. Answer after a moment, unless it was just said.
+            C_Timer.After(2 + math.random() * 6, News.Tell)
+        elseif News.Newer(text, mine) and Parts(text) <= Parts(mine) + 1 and not (News.Out() and not News.Newer(text, db.newest)) then
+            db.newest = text
+            if not sim then Say("Trinket Helper " .. text .. " is out. The link is in settings.", GOLD) end
+            RefreshOptions()
+        end
+    end
+    function News.Start()
+        if db.newest and not News.Out() then db.newest = nil end -- you updated
+        local mine, had = News.Mine(), db.version
+        db.version = mine
+        if had and News.Newer(mine, had) then C_Timer.After(4, function() News.Greet(had) end) end
+        if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then C_ChatInfo.RegisterAddonMessagePrefix(News.PREFIX) end
+        C_Timer.After(12, News.Tell)
+    end
+    -- What changed, one version to a page. It opens by itself once after an update,
+    -- on everything that's new since the version you had.
+    local GAP = { New = { .58, .93, .68 }, Changed = { .62, .8, 1 }, Fixed = { 1, .8, .5 } }
+    local function BuildNotes()
+        local box = CreateFrame("Frame", "TrinketHelperWhatsNew", UIParent)
+        News.notes = box
+        box:Hide()
+        box:SetSize(404, 200)
+        box:SetFrameStrata("FULLSCREEN_DIALOG")
+        box:SetClampedToScreen(true)
+        box:EnableMouse(true)
+        box:SetMovable(true)
+        box:RegisterForDrag("LeftButton")
+        box:SetScript("OnDragStart", box.StartMoving)
+        box:SetScript("OnDragStop", box.StopMovingOrSizing)
+        box:SetPoint("CENTER", 0, 40)
+        Ease.Panel(box)
+        box.title = Ease.Text(box, 14, "bold")
+        box.title:SetPoint("LEFT", box, "TOPLEFT", 26, -25)
+        box.when = Ease.Text(box, 10, "window")
+        box.when:SetPoint("RIGHT", box, "TOPRIGHT", -28, -25)
+        box.lines = {}
+        box.page = Ease.Text(box, 10, "window")
+        box.page:SetPoint("BOTTOMLEFT", 26, 20)
+        for i, name in ipairs({ "Newer", "Older", "Done" }) do
+            local b = Ease.SmallButton(box, nil, 60, 20, "light")
+            b:SetPoint("BOTTOMRIGHT", -23 - (3 - i) * 64, 15)
+            b.label:ClearAllPoints()
+            b.label:SetPoint("CENTER")
+            b.label:SetText(name)
+            b:SetScript("OnClick", function()
+                Click(i < 3)
+                if i == 3 then return box:Hide() end
+                News.Page(box.at + (i == 1 and -1 or 1))
+            end)
+            box[name:lower()] = b
+        end
+        box:EnableMouseWheel(true)
+        box:SetScript("OnMouseWheel", function(_, way) News.Page(box.at - way) end)
+        if UISpecialFrames then table.insert(UISpecialFrames, "TrinketHelperWhatsNew") end -- Esc closes it
+    end
+    function News.Page(at)
+        local box, all = News.notes, TrinketHelperNotes or {}
+        if not all[at] then return end
+        box.at = at
+        local entry = all[at]
+        Ease.Flare(box.title, entry[1]:find(" to ") and "Versions " .. entry[1] or "Version " .. entry[1], T.calm, T.fine and T.slot.wait or T.colors.gold)
+        box.when:SetText(entry[2])
+        box.when:SetTextColor(unpack(T == STYLES.strike and IVORY or GREY))
+        box.page:SetText(at .. " of " .. #all .. ((News.fresh or 0) > 1 and ",  " .. News.fresh .. " new to you" or ""))
+        box.page:SetTextColor(unpack(GREY))
+        for _, f in ipairs(box.lines) do f:Hide(); f.dot:Hide() end
+        local n, y = 0, -48
+        local function Line(text, color, head)
+            n = n + 1
+            local f = box.lines[n]
+            if not f then
+                f = Ease.Text(box, 11, "window")
+                f:SetWordWrap(true)
+                f:SetJustifyH("LEFT")
+                f:SetJustifyV("TOP")
+                f.lines = 3
+                f.dot = Art(box, "ARTWORK", "white")
+                f.dot:SetSize(3, 3)
+                f.dot:SetPoint("TOPLEFT", f, "TOPLEFT", -10, -6)
+                box.lines[n] = f
+            end
+            f:ClearAllPoints()
+            f:SetPoint("TOPLEFT", head and 26 or 40, y)
+            f:SetWidth(head and 340 or 336)
+            f:SetText(text)
+            f:SetTextColor(color[1], color[2], color[3])
+            f.dot:SetShown(not head)
+            f.dot:SetVertexColor(color[1], color[2], color[3], .7)
+            f:Show()
+            y = y - math.max(f.size + 2, f:GetStringHeight()) - (head and 3 or 6)
+        end
+        for i = 3, #entry do
+            if i > 3 then y = y - 5 end
+            Line(entry[i][1], GAP[entry[i][1]] or IVORY, true)
+            for k = 2, #entry[i] do Line(entry[i][k], IVORY) end
+        end
+        box:SetHeight(-y + 46)
+        Tone(box.newer, all[at - 1] and "light" or "normal")
+        Tone(box.older, all[at + 1] and "light" or "normal")
+        box.newer.label:SetAlpha(all[at - 1] and 1 or .4)
+        box.older.label:SetAlpha(all[at + 1] and 1 or .4)
+    end
+    function News.ShowNotes(at)
+        if not News.notes then BuildNotes() end
+        if at == nil and News.notes:IsShown() then return News.notes:Hide() end
+        News.notes:SetScale(db.scale)
+        News.Page(at or 1)
+        News.notes:Show()
+    end
+    -- After an update. Someone who has only just installed it has nothing to catch up on.
+    function News.Greet(from)
+        if InFight() or sim then return C_Timer.After(10, function() News.Greet(from) end) end
+        News.fresh = 0
+        for i, entry in ipairs(TrinketHelperNotes or {}) do
+            if News.Newer(entry[1]:match("[%d%.]+$"), from) then News.fresh = i end
+        end
+        News.ShowNotes(1)
+    end
+    -- A box with the link, ready to copy. The game won't open a web page for an add-on.
+    function News.ShowLink()
+        local box = News.box
+        if not box then
+            box = CreateFrame("Frame", "TrinketHelperLink", UIParent)
+            News.box = box
+            box:SetSize(338, 112)
+            box:SetFrameStrata("FULLSCREEN_DIALOG")
+            box:SetClampedToScreen(true)
+            box:EnableMouse(true)
+            box:SetPoint("CENTER", 0, 120)
+            Ease.Panel(box)
+            box.band:SetHeight(19)
+            box.title = Ease.Text(box, 12, "bold")
+            box.title:SetPoint("TOPLEFT", 24, -14)
+            box.words = Ease.Text(box, 11, "window")
+            box.words:SetPoint("TOPLEFT", 24, -35)
+            box.words:SetText("Ctrl+C, then paste in a browser.")
+            box.link = CreateFrame("EditBox", nil, box)
+            box.link:SetPoint("TOPLEFT", 24, -55)
+            box.link:SetSize(290, 20)
+            box.link:SetAutoFocus(false)
+            local function Keep() -- it's only there to copy
+                box.link:SetText("https://" .. News.LINK)
+                box.link:HighlightText()
+            end
+            box.link:SetScript("OnTextChanged", function(_, typed) if typed then Keep() end end)
+            box.link:SetScript("OnEscapePressed", function() box:Hide() end)
+            box.link:SetScript("OnEnterPressed", function() box:Hide() end)
+            box.Keep = Keep
+            box.done = Ease.SmallButton(box, nil, 62, 20, "light")
+            box.done:SetPoint("BOTTOMRIGHT", -23, 14)
+            box.done.label:ClearAllPoints()
+            box.done.label:SetPoint("CENTER")
+            box.done.label:SetText("Done")
+            box.done:SetScript("OnClick", function() Click(false); box:Hide() end)
+        end
+        box:SetScale(db.scale)
+        box.title:SetText(News.Out() and "Version " .. News.Out() .. " is out" or "Get the newest version")
+        box.title:SetTextColor(unpack(T.fine and T.slot.wait or T.colors.gold))
+        box.words:SetTextColor(unpack(IVORY))
+        box.link:SetFont(box.words.file, box.words.size, "")
+        box.link:SetTextColor(unpack(Ease.Accent()))
+        box:Show()
+        box.Keep()
+        box.link:SetFocus()
+    end
+end
+
 ---------------------------------------------------------------- events
 
 local events = CreateFrame("Frame")
 local on = {}
 
 function on.PLAYER_LOGIN()
-    TrinketDeckDB = TrinketDeckDB or {}
-    TrinketDeckCharDB = TrinketDeckCharDB or {}
-    db, char = TrinketDeckDB, TrinketDeckCharDB
+    local used = TrinketHelperDB or TrinketDeckDB
+    -- This add-on used to be called TrinketDeck. Settings from then move over once.
+    TrinketHelperDB = TrinketHelperDB or type(TrinketDeckDB) == "table" and CopyTable(TrinketDeckDB) or {}
+    TrinketHelperCharDB = TrinketHelperCharDB or type(TrinketDeckCharDB) == "table" and CopyTable(TrinketDeckCharDB) or {}
+    db, char = TrinketHelperDB, TrinketHelperCharDB
+    if used and not db.version then db.version = "0.10.1" end -- versions before this one didn't write it down
     for key, value in pairs({ scale = 1, ground = 1, sound = true, motion = true, style = "rogue", locked = false, shown = true, angle = 3.6 }) do
         if db[key] == nil then db[key] = value end
     end
@@ -5227,10 +5474,10 @@ function on.PLAYER_LOGIN()
     db.pos = db.pos or { x = 0, y = -180 }
     char.order, char.sets, char.keys = char.order or {}, char.sets or {}, char.keys or {}
     char.rank = char.rank or {}
-    char.keyItem = char.keyItem or {} -- COMPASS 2
-    char.names = char.names or {} -- COMPASS 5
-    C_Timer.After(3, function() Ease.AdoptKeys() end) -- COMPASS 2: once the bags have loaded
-    for i, name in pairs(char.names or {}) do SET_NAMES[i] = name end -- COMPASS 5
+    char.keyItem = char.keyItem or {}
+    char.names = char.names or {}
+    C_Timer.After(3, function() Ease.AdoptKeys() end) -- once the bags have loaded
+    for i, name in pairs(char.names or {}) do SET_NAMES[i] = name end
     char.lock = char.lock or {}
     char.rankSlots = char.rankSlots or "both"
     char.keep = char.keep or {}
@@ -5244,14 +5491,15 @@ function on.PLAYER_LOGIN()
     ApplyKeys()
     Refresh()
     -- Runs even while the panel is hidden, so ranked swaps keep working.
+    Ease.News.Start()
     C_Timer.NewTicker(.5, function()
         RankStep()
-        if HasQueue() and not worker and not InFight() then StartWorker() end -- G21: whatever event was missed
+        if HasQueue() and not worker and not InFight() then StartWorker() end -- whatever event was missed
         RefreshRanks()
     end)
     for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UPDATE_STEALTH",
         "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED", "BAG_UPDATE_COOLDOWN", "PLAYER_ENTERING_WORLD",
-        "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_LOGOUT", "READY_CHECK" }) do -- HORIZON 5, 6
+        "GROUP_JOINED", "CHAT_MSG_ADDON", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_LOGOUT", "READY_CHECK" }) do
         events:RegisterEvent(event)
     end
 end
@@ -5261,7 +5509,8 @@ function on.PLAYER_REGEN_DISABLED()
     StopMoving()
     EndPractice("A real fight started, so the demo stopped.")
     if binding then SetBinding(false) end
-    Ease.LeaveRename() -- COMPASS 5: so typing never gets in the way of a fight
+    if Ease.News.notes then Ease.News.notes:Hide() end
+    Ease.LeaveRename() -- so typing never gets in the way of a fight
     Refresh()
 end
 
@@ -5278,7 +5527,7 @@ end
 function on.UPDATE_STEALTH()
     local now = IsStealthed()
     if now and not wasStealthed and char.stealthSet then WearSet(char.stealthSet, true) end
-    -- HORIZON 4: Vanish got broken and the fight goes on, so the stealth pair no
+    -- Vanish got broken and the fight goes on, so the stealth pair no
     -- longer applies. Left in line, it went on after the fight and kept the
     -- "After combat" pair off.
     local set = not now and wasStealthed and InFight() and char.sets[char.stealthSet]
@@ -5291,7 +5540,7 @@ function on.UPDATE_STEALTH()
     wasStealthed = now
 end
 
--- HORIZON 5: a reload or a disconnect mid-fight used to forget what you had
+-- a reload or a disconnect mid-fight used to forget what you had
 -- lined up, and which trinket you were holding on to against the ranking.
 function on.PLAYER_LOGOUT()
     EndPractice("")
@@ -5318,7 +5567,7 @@ function HZ.Restore()
     end
 end
 
--- HORIZON 6: a ready check is the last moment to fix your trinkets.
+-- a ready check is the last moment to fix your trinkets.
 function on.READY_CHECK()
     EndPractice("The demo stopped for a ready check.")
     if InFight() or HasQueue() or RankPaused() then return end
@@ -5347,16 +5596,18 @@ function on.READY_CHECK()
 end
 
 function on.PLAYER_EQUIPMENT_CHANGED(slot)
-    HZ.NoticeOutside(slot) -- HORIZON 2
+    HZ.NoticeOutside(slot)
     Go()
 end
 on.BAG_UPDATE_DELAYED = Go
 function on.PLAYER_ENTERING_WORLD()
-    HZ.NoteWorn() -- HORIZON 2
-    HZ.Restore() -- HORIZON 5
+    HZ.NoteWorn()
+    HZ.Restore()
     Go()
 end
 on.PLAYER_ALIVE = Go
+function on.CHAT_MSG_ADDON(...) Ease.News.Heard(...) end
+function on.GROUP_JOINED() C_Timer.After(5, Ease.News.Tell) end
 on.PLAYER_UNGHOST = Go
 on.BAG_UPDATE_COOLDOWN = RefreshCooldowns
 
