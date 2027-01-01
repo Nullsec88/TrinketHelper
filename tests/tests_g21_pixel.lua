@@ -57,7 +57,7 @@ local cases={
   style(STYLE=="hunter" and "mage" or "hunter"); Run(1); local a2,s2=c(top().lit),c(TrinketDeckSpot5.lit); style(STYLE); Run(1)
   ok(a2~=a,"locked outline kept its old colour"); ok(s2~=s,"spare's outline kept its old colour"); ok(c(top().lit)==a and c(TrinketDeckSpot5.lit)==s,"not back to the first") end,
  function() -- the demo's hand stays on the Size row while the size changes, and glides from there
-  login(); ClickB(row("Demo"),"LeftButton") PlayAll(); for _=1,8000 do Run(.05); if TrinketDeckTour.at==30 then break end end
+  login(); ClickB(row("Demo"),"LeftButton") PlayAll(); for _=1,8000 do Run(.05); if TrinketDeckTour.at==31 then break end end
   local hand; for _,o in ipairs(ALLFRAMES) do if o.kind=="Texture" and type(o.tex)=="string" and o.tex:find("F_hand") then hand=o.parent end end
   Run(2.5); local s=row("Size"); local x,y=s:GetCenter(); local p=hand.pts[1]; ok(math.abs(p[4]-x)<1 and math.abs(p[5]-y)<1,"hand is "..math.floor(p[4]-x+.5)..","..math.floor(p[5]-y+.5).." off the Size row") end,
  function() -- after the panel's size changes, profile names are measured again and stay off their key and pencil
