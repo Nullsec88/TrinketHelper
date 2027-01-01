@@ -878,7 +878,7 @@ do
             button = button, row = { file = button.file, margin = button.margin, color = Mix(dark, metal, .45) },
             switch = { track = "c_pill", margin = 8, knob = "c_knob", w = 32, h = 14, kw = 16, kh = 16, on = Mix(dark, accent, .7), off = Mix(dark, metal, .5), knobOn = Mix(accent, { 1, 1, 1 }, .75), knobOff = Mix(metal, { 1, 1, 1 }, .35) },
             tone = { normal = { Mix(dark, metal, .68), ink }, light = { Mix(dark, metal, .85), ink }, on = { accent, { 1, 1, 1 } } },
-            ring = "F_ring",
+            ring = "ring128",
         }
         table.insert(STYLE_ORDER, key)
     end
@@ -1736,8 +1736,8 @@ local function Fly(icon, from, to, big, small, seconds, curve, hop, landed)
             t:SetPoint("CENTER")
         end
         Skin(function()
-            f.shade:SetTexture(ART .. (T.spot.base or T.slot.base))
-            f.lit:SetTexture(ART .. T.spot.lit)
+            f.shade:SetTexture(ART .. (T.spot.base or T.slot.base) .. "_s")
+            f.lit:SetTexture(ART .. T.spot.lit .. "_s")
             f.icon:SetTexCoord(.07, .93, .07 + (T.spot.crop or 0), .93 - (T.spot.crop or 0))
         end)
         table.insert(flyers, f)
@@ -1897,7 +1897,8 @@ local function DressIcon(b, kind)
     b.tag:SetShadowOffset(0, 0)
     Skin(function()
         local look = T[kind]
-        for part, file in pairs({ base = look.base or false, rim = look.rim or false, lit = look.lit }) do
+        local small = kind == "spot" and "_s" or "" -- the little ones have their own, smaller pictures
+        for part, file in pairs({ base = look.base and look.base .. small or false, rim = look.rim and look.rim .. small or false, lit = look.lit .. small }) do
             b[part]:SetTexture(file and ART .. file or nil)
         end
         local crop = look.crop or 0
@@ -2164,8 +2165,8 @@ function Pixel.BuildDrag()
     d.line:SetHeight(3)
     Skin(function()
         local c, crop = Pixel.glow[db.style], T.spot.crop or 0
-        d.shade:SetTexture(ART .. (T.spot.base or T.slot.base))
-        d.lit:SetTexture(ART .. T.spot.lit)
+        d.shade:SetTexture(ART .. (T.spot.base or T.slot.base) .. "_s")
+        d.lit:SetTexture(ART .. T.spot.lit .. "_s")
         d.icon:SetTexCoord(.07, .93, .07 + crop, .93 - crop)
         d.line:SetVertexColor(c[1], c[2], c[3])
     end)
@@ -2845,7 +2846,7 @@ function Play.BuildTour()
     pointer:EnableMouse(false)
     pointer.art = Art(pointer, "OVERLAY", "F_hand")
     pointer.art:SetAllPoints()
-    pointer.ring = Art(pointer, "ARTWORK", "F_ring")
+    pointer.ring = Art(pointer, "ARTWORK", "ring64")
     pointer.ring:SetPoint("CENTER", pointer, "TOPLEFT", 3, -2)
     pointer.ring:SetAlpha(0)
 
@@ -2853,7 +2854,7 @@ function Play.BuildTour()
     beacon = CreateFrame("Frame", nil, UIParent)
     beacon:SetFrameStrata("TOOLTIP")
     beacon:EnableMouse(false)
-    beacon.rings = { Art(beacon, "ARTWORK", "F_ring"), Art(beacon, "ARTWORK", "F_ring") }
+    beacon.rings = { Art(beacon, "ARTWORK", "ring64"), Art(beacon, "ARTWORK", "ring64") }
     beacon.glow = Art(beacon, "BACKGROUND", "F_mote")
     beacon.glow:SetBlendMode("ADD")
     beacon.glow:SetPoint("CENTER")
@@ -3290,8 +3291,8 @@ function Make.Equipped(slot)
     b.next:Hide()
     Skin(function()
         local n = T.slot.next
-        b.next.shade:SetTexture(ART .. T.slot.base)
-        b.next.lit:SetTexture(ART .. (T == STYLES.strike and "e_cell" or T.slot.lit))
+        b.next.shade:SetTexture(ART .. T.slot.base .. "_s")
+        b.next.lit:SetTexture(ART .. (T == STYLES.strike and "e_cell" or T.slot.lit) .. "_s")
         local lit = T == STYLES.strike and WHITE or T.slot.wait
         b.next.lit:SetVertexColor(lit[1], lit[2], lit[3])
         local crop = T.slot.crop or 0
@@ -3370,7 +3371,7 @@ function Make.Equipped(slot)
     b.lock = lock
     lock:SetSize(20, 20)
     lock:SetFrameLevel(b.over:GetFrameLevel() + 2)
-    lock.art = Art(lock, "ARTWORK", "lockoff")
+    lock.art = Art(lock, "ARTWORK", "lockoff32")
     lock.art:SetPoint("CENTER")
     lock.art:SetSize(20, 20)
     Skin(function()
@@ -3573,7 +3574,7 @@ function Make.Set(index)
     b.pen = pen
     pen:SetSize(16, 21)
     pen:SetPoint("RIGHT", -1, 0)
-    pen.art = Art(pen, "ARTWORK", "F_pen")
+    pen.art = Art(pen, "ARTWORK", "F_pen_s")
     pen.art:SetSize(9, 9)
     pen.art:SetPoint("CENTER")
     pen.art:SetAlpha(.45)
@@ -4860,7 +4861,7 @@ function Make.All()
     local gear = CreateFrame("Button", nil, main)
     main.gear = gear
     gear:SetFrameLevel(main:GetFrameLevel() + 17) -- over the title's drag area
-    gear.cog = Art(gear, "ARTWORK", "gear")
+    gear.cog = Art(gear, "ARTWORK", "gear32")
     gear.cog:SetAllPoints()
     Skin(function() gear.cog:SetVertexColor(unpack(T == STYLES.rogue and { .72, .74, .62 } or IVORY)) end)
     gear:SetScript("OnClick", ToggleOptions)
@@ -4878,10 +4879,8 @@ function Make.All()
     main.help = help
     help:SetFrameLevel(main:GetFrameLevel() + 17)
     help:RegisterForClicks("AnyUp")
-    help.rim = Art(help, "ARTWORK", "F_ring")
+    help.rim = Art(help, "ARTWORK") -- circle and question mark in one small picture
     help.rim:SetPoint("CENTER")
-    help.mark = Art(help, "OVERLAY") -- a picture, so no font can push it off centre
-    help.mark:SetPoint("CENTER")
     help.halo = Art(help, "BACKGROUND", "F_mote")
     help.halo:SetPoint("CENTER")
     help.halo:SetSize(36, 36)
@@ -4894,9 +4893,7 @@ function Make.All()
         help:SetPoint("CENTER", main, "TOP", -81, T.title[3] - 8)
         help.rim:SetSize(T.gear[3] + 4, T.gear[3] + 4)
         help.rim:SetVertexColor(unpack(c))
-        help.mark:SetTexture(ART .. "q_" .. T.bold:gsub("%.ttf$", ""))
-        help.mark:SetSize(T.gear[3] * .8, T.gear[3] * .8)
-        help.mark:SetVertexColor(unpack(c))
+        help.rim:SetTexture(ART .. "h_" .. T.bold:gsub("%.ttf$", ""))
         help.halo:SetVertexColor(unpack(T.fine and T.slot.wait or T == STYLES.strike and RED or T == STYLES.rogue and GREEN or TEAL))
     end)
     help:SetScript("OnClick", function(self)
@@ -4911,8 +4908,8 @@ function Make.All()
         Hint(GameTooltip, sim and "Click: your own trinkets come straight back" or "Click: try everything with pretend trinkets and a pretend boss")
         GameTooltip:Show()
     end)
-    help:SetScript("OnLeave", function(self) self.rim:SetAlpha(.7); GameTooltip:Hide() end)
-    help.rim:SetAlpha(.7)
+    help:SetScript("OnLeave", function(self) self.rim:SetAlpha(.85); GameTooltip:Hide() end)
+    help.rim:SetAlpha(.85)
 
     rankButton = CreateFrame("Button", "TrinketDeckRanked", main)
     rankButton:SetFrameLevel(main:GetFrameLevel() + 16)
@@ -4946,7 +4943,7 @@ function Make.All()
     Skin(function()
         order:ClearAllPoints()
         order:SetPoint("TOPLEFT", T.rank[1], T.rank[2] - T.rank[4])
-        order.rim:SetTexture(ART .. (T.spot.rim or T.spot.lit))
+        order.rim:SetTexture(ART .. (T.spot.rim or T.spot.lit) .. "_s")
         order.rim:SetVertexColor(unpack(T.spot.tint or { 1, 1, 1 }))
         order.icon:SetTexCoord(.07, .93, .07 + (T.spot.crop or 0), .93 - (T.spot.crop or 0))
         order.id = false
@@ -5099,7 +5096,7 @@ Refresh = function()
         if b.gripped ~= locked then
             local first = b.gripped == nil
             b.gripped = locked
-            b.lock.art:SetTexture(ART .. (locked and "lockon" or "lockoff"))
+            b.lock.art:SetTexture(ART .. (locked and "lockon32" or "lockoff32"))
             if locked and not first then T.moves.lock(b) end
         end
         b.lock.art:SetAlpha(locked and 1 or T.fine and .5 or .72)
