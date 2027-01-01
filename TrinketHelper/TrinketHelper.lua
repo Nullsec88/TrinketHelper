@@ -36,6 +36,11 @@ local Make = {}             -- everything that builds the windows
 local ApplyStyle, stylePending, EndPractice, SetPanelShown, SetBinding, StartPractice
 local Refresh, Process, ApplyLayout, ApplyKeys, RefreshOptions, StartWorker, RankStep, RefreshRanks
 local Ease = {}             -- helpers for help, settings, profiles and the demo
+-- Where the padlock sits when its usual corner won't do: under a pointed or round top,
+-- or beside a square trinket, so it never lies on a frame or on the panel's border.
+Ease.LockSpot = { w = { "BOTTOMLEFT", -8, -5 }, l = { "BOTTOMLEFT", -8, -5 }, u = { "BOTTOMLEFT", -8, -5 }, mael = { "TOPLEFT", -22, -29 } }
+Ease.LockSpot.tumb = { "TOPLEFT", -22, -3 }
+for _, letter in ipairs({ "cont", "loom", "crea", "depa", "phos", "lant" }) do Ease.LockSpot[letter] = { "TOPLEFT", -20, -11 } end
 
 local HZ = {}               -- helpers for putting trinkets on
 local Pixel = {} -- helpers for drawing and motion
@@ -226,10 +231,14 @@ end
 
 -- On a mount, with a profile chosen for it. Flying with a flight master isn't riding.
 function HZ.Mounted()
+    if sim then return sim.riding == true end -- the demo's pretend mount
+    return HZ.OnMount()
+end
+function HZ.OnMount()
     return IsMounted and IsMounted() and not (UnitOnTaxi and UnitOnTaxi("player")) or false
 end
 function HZ.Riding()
-    return not sim and char.mountSet and char.sets[char.mountSet] and HZ.Mounted() or false
+    return char.mountSet and char.sets[char.mountSet] and HZ.Mounted() or false
 end
 
 -- a trinket the game refuses twice in a row (level, class, only one like it
@@ -737,7 +746,7 @@ end
 -- char.walk remembers both, so it also works across a reload or a loading screen.
 -- Asked twice a second rather than told: the game doesn't always say you got off.
 function HZ.Ride()
-    if sim or HZ.rode == nil then return end
+    if HZ.rode == nil then return end
     local now = HZ.Mounted()
     if now ~= HZ.rode then
         HZ.rode = now
@@ -834,21 +843,21 @@ local BLEED = .16      -- tile art is this much bigger than the tile on each sid
 
 local STYLES = {
     float = {
-        name = "No panel",
-        text = "C_Text.ttf", bold = "C_Bold.ttf", grow = 2, outline = "OUTLINE",
-        colors = { gold = { 1, .93, .62 }, teal = { .64, 1, .73 }, grey = { .95, .95, .95 }, ivory = { 1, 1, 1 }, fight = { 1, .55, .49 } },
-        calm = { 1, 1, 1 },
-        slot = { w = 78, h = 78, x = { 25, 205 }, y = -38, mask = "c_mask", base = "c_base", rim = "c_rim", lit = "c_lit",
-            wait = { 1, 1, 1 }, lock = { "BOTTOMLEFT", 2, 2 }, next = { 34, 34, 9, 9 } },
-        spot = { w = 36, h = 36, mask = "c_mask", base = "c_base", rim = "c_rim", lit = "c_lit", wait = { 1, 1, 1 }, hover = 1.18 },
-        main = { 308, 178 }, bench = { x = 25, y = -2, px = 44.4, py = 43, lean = 0, tail = 40, foot = "CENTER", footY = 4 },
-        title = { "LEFT", 26, -9 }, rank = { 109, -40, 90, 44 }, gear = { 264, -9, 18 },
+        name = "Balance",
+        text = "F_Alata.ttf", bold = "F_Alata.ttf", grow = 1, outline = "OUTLINE",
+        colors = { gold = { .96, .79, .5 }, teal = { 1, .91, .74 }, grey = { .93, .9, .85 }, ivory = { 1, .98, .94 }, fight = { 1, .5, .38 } },
+        calm = { 1, .98, .94 },
+        slot = { w = 78, h = 78, x = { 25, 205 }, y = -40, mask = "Ffloat_mask", base = "Ffloat_base", rim = "Ffloat_rim", lit = "Ffloat_lit",
+            wait = { 1, .84, .55 }, locked = { 1, .91, .74 }, lock = { "BOTTOMLEFT", -8, -3 }, next = { 34, 34, 5, -5 }, hover = 1.03 },
+        spot = { w = 36, h = 36, mask = "Fsro_mask", base = "Fsro_base", rim = "Fsro_rim", lit = "Fsro_lit", tint = { .86, .69, .42 }, wait = { 1, .84, .55 }, hover = 1.1 },
+        main = { 308, 178 }, bench = { x = 25, y = -2, px = 44.4, py = 43, lean = 0, tail = 44, foot = "CENTER", footY = 3 },
+        title = { "LEFT", 26, -20 }, rank = { 109, -42, 90, 44 }, gear = { 264, -20, 16 },
         sets = { { 24, -126 }, { 113, -126 }, { 202, -126 }, { 24, -152 }, { 113, -152 }, { 202, -152 }, w = 82, h = 23, align = "CENTER" },
         button = { file = "c_btn", margin = 10 },
-        row = { file = "c_btn", margin = 10, color = { .17, .15, .165 } },
-        switch = { track = "c_pill", margin = 8, knob = "c_knob", w = 34, h = 16, kw = 18, kh = 18, on = { .3, .74, .45 }, off = { .36, .33, .35 }, knobOn = { 1, 1, 1 }, knobOff = { .86, .84, .85 } },
-        tone = { normal = { { .25, .22, .24 }, { 1, 1, 1 } }, light = { { .38, .34, .37 }, { 1, 1, 1 } }, on = { { .3, .68, .42 }, { 1, 1, 1 } } },
-        ring = "ring",
+        row = { file = "c_btn", margin = 10, color = { .18, .155, .13 } },
+        switch = { track = "c_pill", margin = 8, knob = "c_knob", w = 32, h = 14, kw = 16, kh = 16, on = { .68, .48, .22 }, off = { .33, .3, .27 }, knobOn = { 1, .95, .84 }, knobOff = { .78, .74, .68 } },
+        tone = { normal = { { .25, .22, .19 }, { 1, .98, .94 } }, light = { { .36, .31, .26 }, { 1, .98, .94 } }, on = { { .68, .48, .22 }, { 1, 1, 1 } } },
+        ring = "ring128",
     },
     rogue = {
         name = "Rogue's kit",
@@ -895,7 +904,8 @@ do
     local function Hex(h) return { tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 4), 16) / 255, tonumber(h:sub(5, 6), 16) / 255 } end
     local function Mix(a, b, k) return { a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k } end
     local dark = { .04, .043, .05 }
-    for _, t in ipairs({
+    Ease.more = TrinketHelperThemes or { rows = {}, themes = {} } -- Themes.lua: the living themes
+    local rows = {
         -- key, class, name, art, spare shape, round buttons, fonts and how much bigger they run, ink, accent, light metal, metal
         { "warrior", "WARRIOR", "Gunmetal", "w", "sq", false, "Marcellus", "Marcellus", 2, "dfe1e3", "d0705f", "e4e7ea", "8b929a" },
         { "paladin", "PALADIN", "Vigil", "p", "ar", false, "Garamond", "Cinzel", 1, "efe6d1", "e6c880", "fbeabd", "b8954f" },
@@ -906,18 +916,21 @@ do
         { "mage", "MAGE", "Orrery", "m", "sq", false, "Bellefair", "Bellefair", 3, "e4eaf4", "9dc0f5", "f0f5fb", "8a9bb5" },
         { "warlock", "WARLOCK", "Covenant", "l", "rd", false, "CormorantG", "CormorantU", 4, "e9e0ec", "8fd0ac", "e0c9ec", "8a6f9c" },
         { "druid", "DRUID", "Herbarium", "u", "lf", false, "Garamond", "Garamond", 2, "e4e8da", "dca873", "e6dcae", "93895a" },
-    }) do
+    }
+    for _, t in ipairs(Ease.more.rows) do table.insert(rows, t) end
+    for _, t in ipairs(rows) do
         local key, class, name, letter, shape, round, text, bold, grow = unpack(t, 1, 9)
         local ink, accent, bright, metal = Hex(t[10]), Hex(t[11]), Hex(t[12]), Hex(t[13])
+        local live = Ease.more.themes[letter]
         local file, spare = "F" .. letter .. "_", "Fs" .. shape .. "_"
         local button = { file = round and "F_btnr" or "F_btn", margin = round and 12 or 6 }
         STYLES[key] = {
-            name = name, fine = letter, class = class,
+            name = name, fine = letter, class = class, live = live, liveKey = live and letter, rich = live and not live.plus, cool = live and live.cool and true or nil,
             text = "F_" .. text .. ".ttf", bold = "F_" .. bold .. ".ttf", grow = grow, caps = letter == "p" and -1 or grow,
             colors = { gold = accent, teal = bright, grey = Mix(ink, metal, .3), ivory = ink, fight = accent },
             calm = ink, metal = metal,
             slot = { w = 78, h = 78, x = { 25, 205 }, y = -40, mask = file .. "mask", base = file .. "base", rim = file .. "rim", lit = file .. "lit",
-                wait = accent, locked = bright, lock = { (letter == "w" or letter == "l" or letter == "u") and "BOTTOMLEFT" or "TOPLEFT", -8, (letter == "w" or letter == "l" or letter == "u") and -5 or 1 }, next = { 34, 34, 5, -5 }, hover = 1.02 },
+                wait = accent, locked = bright, lock = Ease.LockSpot[letter] or { "TOPLEFT", -8, 1 }, next = { 34, 34, 5, -5 }, hover = 1.02 },
             spot = { w = 36, h = 36, mask = spare .. "mask", base = spare .. "base", rim = spare .. "rim", lit = spare .. "lit", tint = metal, wait = accent, hover = 1.07 },
             main = { 308, 178 }, bench = { x = 25, y = -2, px = 44.4, py = 43, lean = 0, tail = letter == "l" and 52 or (letter == "s" or letter == "i") and 50 or 44, foot = "CENTER", footY = 3 },
             title = { "LEFT", 26, -20 }, rank = { 109, -42, 90, 44 }, gear = { 264, -20, 16 },
@@ -928,6 +941,9 @@ do
             ring = "ring128",
         }
         table.insert(STYLE_ORDER, key)
+    end
+    for _, key in ipairs({ "float", "rogue", "strike" }) do
+        if Ease.more.themes[key] then STYLES[key].live, STYLES[key].liveKey = Ease.more.themes[key], key end
     end
 end
 
@@ -1073,12 +1089,12 @@ local function Panel(frame, mainPanel, small)
             end
         end
         if mainPanel then
-            Ease.motif:SetShown(T.fine ~= nil)
-            if T.fine then
+            Ease.motif:SetShown(T.fine ~= nil and not T.rich)
+            if T.fine and not T.rich then
                 Ease.motif:SetTexture(ART .. "F" .. T.fine .. "_motif")
                 Ease.motif:SetVertexColor(unpack(T.metal))
-                for _, t in ipairs(edge) do t:SetVertexColor(1, 1, 1) end
             end
+            if T.fine then for _, t in ipairs(edge) do t:SetVertexColor(1, 1, 1) end end
         end
     end)
     Skin(function()
@@ -1225,7 +1241,7 @@ end
 
 -- One short-lived shape: a ring, puff of smoke, drop, shard or slash.
 local function Emit(o)
-    if not Moving() or #bits > 160 then return end
+    if not Moving() or #bits > 160 or not o.to:IsVisible() then return end -- nothing for a button that's folded away
     -- In the class themes the rings around a worn trinket stay behind the words.
     local layer = T.fine and o.to.slot and Pixel.behind or fx
     local t = table.remove(layer.spare) or layer:CreateTexture(nil, "ARTWORK")
@@ -1316,7 +1332,7 @@ local function Animate(dt)
         o.t = o.t + dt
         if o.t >= 0 then
             local f = 1 - o.t / o.life
-            if f <= 0 then
+            if f <= 0 or not o.to:IsVisible() then
                 o.tex:Hide()
                 o.tex:SetRotation(0)
                 table.insert(o.spare, o.tex)
@@ -1586,6 +1602,7 @@ function Pixel.EndChange(b)
     b.icon:ClearAllPoints()
     b.icon:SetAllPoints(b.art)
     b.icon:SetAlpha(1)
+    if b.liveEnd then b.liveEnd() end
 end
 
 -- { seconds, start, step }. In step, t is seconds so far and once(n) is true the
@@ -1718,7 +1735,7 @@ Pixel.CHANGE = {
 }
 
 function Pixel.Change(b, old, new, into)
-    local how = Pixel.CHANGE[T.fine]
+    local how = Pixel.CHANGE[T.liveKey or T.fine]
     local accent, metal, passed = T.slot.wait, T.slot.locked, {}
     Pixel.EndChange(b)
     b.changing = true
@@ -1761,13 +1778,25 @@ Pixel.quiet = {
     end,
 }
 for key, look in pairs(STYLES) do look.moves = look.fine and Pixel.quiet or MOVES[key] end
+do
+    for letter in pairs(Ease.more.themes) do Pixel.CHANGE[letter] = Ease.more.Changer(letter) end
+    for _, look in pairs(STYLES) do
+        if look.live then
+            local was = look.moves
+            look.moves = setmetatable({
+                use = function(b) if Moving() then Ease.more.Used(b) else was.use(b) end end,
+                ready = function(b, size) if Moving() and Ease.more.Live then Ease.more.Ready(b) else was.ready(b, size) end end,
+            }, { __index = was })
+        end
+    end
+end
 
 -- Travelling pictures, used by the styles where a trinket visibly moves.
 local flyers = {}
 local function Fly(icon, from, to, big, small, seconds, curve, hop, landed)
     local x1, y1 = from:GetCenter()
     local x2, y2 = to:GetCenter()
-    if not Moving() or not x1 or not x2 then return landed() end
+    if not Moving() or not x1 or not x2 or not from:IsVisible() and not to:IsVisible() then return landed() end
     local f
     for _, other in ipairs(flyers) do
         if not other:IsShown() then f = other break end
@@ -1823,7 +1852,7 @@ local function PlaySwap(b, old, new)
         b.icon:SetAlpha(1)
         moves.land(b)
     end
-    if new and T.fine then return Pixel.Change(b, old, new, into) end
+    if new and (T.fine or T.live) then return Pixel.Change(b, old, new, into) end
     if not new then b.icon:SetAlpha(1) return end -- an emptied slot mustn't stay invisible
     -- when the two worn trinkets trade places, they cross over.
     local across = equipped[Other(b.slot)]
@@ -2037,7 +2066,7 @@ end
 local function DrawWipe(b)
     local start, duration = b.coolStart, b.coolLength
     local left = start and (start + duration - GetTime()) / duration or 0
-    b.veil:SetShown(T.fine ~= nil and left > 0 and not b.working and not b.changing)
+    b.veil:SetShown(T.fine ~= nil and not T.cool and left > 0 and not b.working and not b.changing)
     local since = GetTime() - (b.fresh or 0)
     if not T[b.kind].wipe or left <= 0 or since <= 0 or not b:IsShown() or b.working then
         b.wipe:Hide()
@@ -2123,7 +2152,7 @@ end
 
 -- while a trinket's effect runs, its outline burns down like a fuse
 -- with the seconds left on it. The dark cooldown only covers it afterwards.
-Pixel.glow = { float = { .45, 1, .66 }, rogue = { 1, .47, .3 }, strike = { 1, .85, .16 } }
+Pixel.glow = { float = { 1, .84, .55 }, rogue = { 1, .47, .3 }, strike = { 1, .85, .16 } }
 for key, look in pairs(STYLES) do if look.fine then Pixel.glow[key] = look.slot.wait end end
 
 function Pixel.BuildFuse(b)
@@ -2424,9 +2453,9 @@ do -- keeps these names out of the file's 200
 -- Real trinkets, so the pictures are real. The names are only for the first
 -- moments, before the game has loaded them.
 local SAMPLES = {
-    { 2820, "Nifty Stopwatch" }, { 11819, "Second Wind" }, { 1404, "Tidal Charm" },
+    { 11122, "Carrot on a Stick" }, { 2820, "Nifty Stopwatch" }, { 11819, "Second Wind" }, { 1404, "Tidal Charm" },
     { 13213, "Smolderweb's Eye" }, { 11811, "Smoking Heart of the Mountain" },
-    { 4381, "Minor Recombobulator" }, { 11122, "Carrot on a Stick" },
+    { 4381, "Minor Recombobulator" },
     { 744, "Thunderbrew's Boot Flask" }, { 10418, "Glimmering Mithril Insignia" },
 }
 local PRACTICE_SIZE, PRACTICE_COOL = 8, 40
@@ -2489,6 +2518,7 @@ EndPractice = function(why)
     ranks:Hide()
     local kept, held, hidden = sim.kept, sim.held, sim.hidden
     if sim.gather then gathering, gatherSteps = true, 0 end
+    HZ.rode = sim.rode -- what your real mount was doing before
     char, sim = sim.char, nil
     -- Names and settings go back to how you had them.
     for i = 1, 6 do SET_NAMES[i] = char.names[i] or Ease.PAIR_NAMES[i] end
@@ -2512,7 +2542,7 @@ StartPractice = function()
     if InFight() then return Say("The demo has to wait until you're out of combat.", GOLD) end
     if binding then SetBinding(false) end
     if HasQueue() then return Say("A swap is still going on. Try again in a moment.", GOLD) end
-    local mine = { fight = false, worn = {}, bag = {}, cool = {}, names = {}, char = char, held = CopyTable(hold), hidden = IsStealthed(), gather = gathering,
+    local mine = { fight = false, worn = {}, bag = {}, cool = {}, names = {}, char = char, held = CopyTable(hold), hidden = IsStealthed(), gather = gathering, rode = HZ.rode,
         kept = { scale = db.scale, ground = db.ground, style = db.style, sound = db.sound, motion = db.motion, locked = db.locked, mini = db.mini == true }, PutOn = SimPutOn, Use = SimUse }
     -- Your own trinkets first, then samples until there's enough to play with.
     Scan()
@@ -2534,16 +2564,19 @@ StartPractice = function()
     for i, id in ipairs(all) do
         if i <= 2 then mine.worn[TOP + i - 1] = id else table.insert(mine.bag, id) end
     end
+    -- The two it saves for riding: the carrot if it's a spare, and the last one.
+    local carrot = Find(all, 11122)
+    mine.ride = { carrot and carrot > 2 and carrot < #all and 11122 or all[#all - 1], all[#all] }
     local sets = {}
-    for i, first in ipairs({ 3, 1, 5, 7, 2 }) do
-        -- The fourth is the one it wears, so it needs two that are here and not on.
-        sets[i] = i ~= 4 and char.sets[i] or { [TOP] = all[first], [BOTTOM] = all[first + 1] }
+    for i, first in ipairs({ 3, 1, 5, 4, 2 }) do
+        sets[i] = char.sets[i] or { [TOP] = all[first], [BOTTOM] = all[first + 1] }
     end
     mine.fresh = { worn = CopyTable(mine.worn), bag = CopyTable(mine.bag), order = all, sets = sets }
     char = { order = CopyTable(all), rank = {}, sets = CopyTable(sets), keys = char.keys, keyItem = char.keyItem, names = CopyTable(char.names),
         lock = {}, keep = {}, rankSlots = "both", ranked = false }
     char.names[6], SET_NAMES[6] = nil, nil
     sim = mine
+    HZ.rode = false
     gathering = false
     ClearTimings()
 
@@ -2555,16 +2588,17 @@ StartPractice = function()
     Refresh()
 end
 
--- The demo: you play it. A menu of four parts, a pretend boss, and steps that
--- wait for you to click. If you don't, the hand shows you. Every step is
+-- The demo: you play it. It starts at once: what's where, making a profile, having
+-- it go on when you mount, then Ranked. Steps wait for you to click. If you don't,
+-- the hand shows you. Every step is
 -- { part, words, what to point at, what to do there, seconds to look at it }, and
 -- start: what happens first. yours: your turn, and it returns the test for "done".
 -- after: the words once it's done. wait: seconds before the hand helps.
 local PARTS = {
-    { "Swapping", "Put one on, even mid-fight" },
-    { "Ranked", "Your best ones, by themselves" },
-    { "Profiles", "Two trinkets in one click" },
-    { "Settings", "Themes, keys and the rest" },
+    { "The panel", "What's where" },
+    { "Profiles", "Save two under one name" },
+    { "Mounting", "Two that go on when you ride" },
+    { "Ranked", "Your best, by themselves" },
 }
 local caption, pointer, beacon, dim, card
 local Play = {} -- keeps the helpers out of the file's 200 names
@@ -2633,13 +2667,33 @@ function Play.BossDown()
     C_Timer.After(.8, function() if sim == mine and sim.fight then Play.Fight(false) end end)
 end
 
+-- A pretend ride: a horse on a thin line, and the real mount rule does the rest.
+function Play.Mount(on)
+    local road, mine = caption.road, sim
+    sim.riding = on
+    caption.boss:Hide()
+    road.label:SetText(on and "Mounted" or "On foot")
+    road.horse:SetDesaturated(not on)
+    if on then
+        road:Show()
+        Tween(road, "come", .3, function(k) road:SetAlpha(k) end)
+        local function Trot() Tween(road, "trot", 6, function(k) road.horse:SetPoint("LEFT", 196 * k, 0) end) end
+        Trot()
+    else
+        Tween(road, "trot", .2, function() end)
+    end
+    C_Timer.After(.5, function() if sim == mine and mine.riding == on then HZ.Ride() end end)
+end
+
 -- Every part starts from the same trinkets, so you can play them in any order.
-function Play.Tidy()
+-- The last two parts use the profile you made, or one just like it.
+function Play.Tidy(part)
+    local made, called = char.sets[6], char.names[6]
     Ease.EndRename(false)
     options:Hide()
     ranks:Hide()
-    if caption then caption.boss:Hide() end
-    sim.fight = false
+    if caption then caption.boss:Hide(); caption.road:Hide() end
+    sim.fight, sim.riding, HZ.rode, char.walk = false, false, false, nil
     dim.art:SetVertexColor(0, 0, 0)
     if char.ranked then SetRanked(false) end
     ClearQueue()
@@ -2648,7 +2702,13 @@ function Play.Tidy()
     sim.worn, sim.bag, sim.cool = CopyTable(new.worn), CopyTable(new.bag), {}
     char.order, char.sets, char.rank, char.lock, char.keep = CopyTable(new.order), CopyTable(new.sets), {}, {}, {}
     char.names, char.before, char.stealthSet, char.mountSet, char.afterSet, char.rankSlots = CopyTable(sim.char.names), nil, nil, nil, nil, "both"
-    char.names[6] = nil
+    char.names[6], char.sets[6] = nil, nil
+    Scan()
+    if (part or 1) > 2 then
+        if not made or not (made[TOP] and made[BOTTOM]) or Ease.PairOn(made) then made = { [TOP] = sim.ride[1], [BOTTOM] = sim.ride[2] } end
+        char.sets[6], char.names[6] = made, called and called ~= "Profile 6" and called or "Riding"
+        if part > 3 then char.mountSet = 6 end
+    end
     for i = 1, 6 do SET_NAMES[i] = char.names[i] or Ease.PAIR_NAMES[i] end
     ClearTimings()
     if db.scale ~= kept.scale then db.scale = kept.scale; ApplyLayout() end
@@ -2669,92 +2729,60 @@ function Play.Changes(slot)
     end
 end
 function Play.Best() return Worn(TOP) == char.rank[1] and TOP or BOTTOM end
-function Play.StyleButton(key)
-    for _, b in ipairs(options.styles) do if b.style == key then return b end end
+function Play.Ride(n)
+    return function()
+        for _, b in ipairs(spots) do if b:IsShown() and b.id == sim.ride[n] then return b end end
+        return spots[n + 2]
+    end
 end
 function Play.Type(word)
     return function()
         local mine = sim
-        Ease.Rename(5, true)
+        if not (Ease.box and Ease.box:IsShown() and Ease.box.pretend) then Ease.Rename(6, true) end
         for i = 0, #word do
             C_Timer.After(.3 + i * .16, function() if sim == mine and Ease.box:IsShown() then Ease.box:SetText(word:sub(1, i)) end end)
         end
         C_Timer.After(.9 + #word * .16, function() if sim == mine then Ease.EndRename(true) end end)
     end
 end
--- Four class themes, one after the other.
-function Play.Parade()
-    local mine, turn, n = sim, sim.turn, 0
-    for _, key in ipairs({ "mage", "paladin", "druid", "warlock", "hunter" }) do
-        if key ~= mine.kept.style and n < 4 then
-            local function Show() if sim == mine and mine.turn == turn then ApplyStyle(key) end end
-            if n == 0 then Show() else C_Timer.After(n * 1.3, Show) end
-            n = n + 1
-        end
-    end
-end
+function Play.Called() return SET_NAMES[6] or "Riding" end
 
 local TOUR = {
-    { "Swapping", "These are pretend trinkets. Nothing you own is used or swapped, so click away.", nil, nil, 4 },
-    { "Swapping", "Click the glowing trinket to put it on.", Play.SpotAt(3), function() Pick(spots[3].id, TOP) end, 3, yours = Play.Changes(TOP),
-        after = "There it is, in your top slot." },
-    { "Swapping", "Now hold Shift and click this one. It goes in the bottom slot.", Play.SpotAt(4), function() Pick(spots[4].id, BOTTOM) end, 3, yours = Play.Changes(BOTTOM),
-        after = "Top and bottom, one click each." },
-    { "Swapping", "Old Grimtusk attacks! In a fight, the game won't let anyone swap trinkets.", nil, nil, 4, start = Play.BossStart },
-    { "Swapping", "Click this one anyway.", Play.SpotAt(5), function() Pick(spots[5].id, TOP) end, 4, yours = function() return HasQueue end,
-        after = "It's lined up. See it waiting on the corner of your trinket?" },
-    { "Swapping", "Grimtusk is down, and your trinket goes on by itself.", nil, Play.BossDown, 5 },
+    { "The panel", "The two you're wearing are at the top, your spares are below. This is a demo, so nothing you own is touched.", function() return equipped[TOP] end, nil, 4 },
+    { "The panel", "Click a spare to put it on.", Play.SpotAt(3), function() Pick(spots[3].id, TOP) end, 3, yours = Play.Changes(TOP), wait = 4,
+        after = "On it goes. In a fight it waits, and goes on as soon as the fight ends." },
 
-    { "Ranked", "Ranked keeps your best trinkets on for you. Click Set order.", function() return main.order end, function() Ease.OpenRanks() end, 1.2,
+    { "Profiles", "A profile is two trinkets under one name. Let's make one for riding. Click the first.", Play.Ride(1), function() Pick(Play.Ride(1)().id, TOP) end, .6, yours = Play.Changes(TOP) },
+    { "Profiles", "Hold Shift and click the second. Shift puts it in the bottom slot.", Play.Ride(2), function() Pick(Play.Ride(2)().id, BOTTOM) end, .6, yours = Play.Changes(BOTTOM) },
+    { "Profiles", "Now click Add profile. It saves the two you're wearing.", function() return setButtons[6] end, function() Ease.AddProfile(true) end, .3,
+        yours = function() return function() return SET_NAMES[6] ~= nil end end },
+    { "Profiles", "Type a name, like Riding, and press Enter.", function() return setButtons[6] end, Play.Type("Riding"), 3.5,
+        yours = function() return function() return not Ease.box or not Ease.box:IsShown() end end,
+        wait = function() return Ease.box and Ease.box.pretend and .5 or 15 end, -- time to type it yourself
+        after = "That's a profile. One click puts both on, and another click goes back." },
+
+    { "Mounting", function() return Play.Called() .. " can go on by itself whenever you mount. Click the gear." end, function() return main.gear end,
+        function() if not options:IsShown() then Ease.ToggleOptions() end end, .6, yours = function() return function() return options:IsShown() end end },
+    { "Mounting", function() return "Click the row \"When I mount, wear\" until it says " .. Play.Called() .. "." end, Play.RowOf("When I mount, wear"), function() char.mountSet = 6; RefreshOptions() end, 2.2,
+        yours = function() return function() return char.mountSet == 6 end end, after = "That's all there is to set." },
+    { "Mounting", function() return "You mount up, and " .. Play.Called() .. " goes on." end, nil, nil, 4, start = function() char.mountSet = 6; options:Hide(); Play.Mount(true) end },
+    { "Mounting", "You get off, and the two from before go back on.", nil, nil, 4.5, start = function() Play.Mount(false) end },
+
+    { "Ranked", "Ranked keeps your best trinkets on for you. Click Set order.", function() return main.order end, function() Ease.OpenRanks() end, .6,
         yours = function() return function() return ranks:IsShown() end end },
-    { "Ranked", "Click four trinkets, best one first.", Play.AddSpot, Play.AddNext, .4, yours = Play.Ranks(1) },
-    { "Ranked", "Click four trinkets, best one first. Three more.", Play.AddSpot, Play.AddNext, .4, yours = Play.Ranks(2), wait = 3 },
-    { "Ranked", "Click four trinkets, best one first. Two more.", Play.AddSpot, Play.AddNext, .4, yours = Play.Ranks(3), wait = 3 },
-    { "Ranked", "Click four trinkets, best one first. One more.", Play.AddSpot, Play.AddNext, 2, yours = Play.Ranks(4), wait = 3,
-        after = "That's your order." },
-    { "Ranked", "Changed your mind? Up and Dn move a trinket, or drag its row.", function() return ranks.rows[3].up end,
-        function() Pixel.moved = char.rank[3]; MoveRank(3, 2); RanksChanged() end, 4.5 },
-    { "Ranked", "Keep on: how long a trinket stays on after you use it, so its effect isn't cut short.", function() return ranks.rows[1].keep end, nil, 5.5 },
-    { "Ranked", "Lock keeps a trinket in its slot, whatever the order says.", function() return ranks.rows[2].lock end, nil, 4.5 },
-    { "Ranked", "Swaps in: let Ranked change both slots, or only one.", function() return ranks.picks[1] end, nil, 4.5 },
-    { "Ranked", "Now switch Ranked on.", function() return ranks.power end, function() SetRanked(true); RefreshRanks() end, 3.5,
-        yours = function() return function() return char.ranked end end, after = "Your two best went straight on." },
-    { "Ranked", "Grimtusk is back! Click your best trinket to use it.", function() return equipped[Play.Best()] end, function() sim.Use(Play.Best()) end, 7,
+    { "Ranked", "Click your three best, best one first.", Play.AddSpot, Play.AddNext, .3, yours = Play.Ranks(1) },
+    { "Ranked", "Click your three best, best one first. Two more.", Play.AddSpot, Play.AddNext, .3, yours = Play.Ranks(2), wait = 3 },
+    { "Ranked", "Click your three best, best one first. One more.", Play.AddSpot, Play.AddNext, .6, yours = Play.Ranks(3), wait = 3 },
+    { "Ranked", "Now switch Ranked on.", function() return ranks.power end, function() SetRanked(true); RefreshRanks() end, 3,
+        yours = function() return function() return char.ranked end end, after = "Your two best are on, and they stay on." },
+    { "Ranked", "On each row, Keep on sets how long a trinket stays after you use it, and Lock pins it to its slot.", function() return ranks.rows[1].keep end, nil, 5 },
+    { "Ranked", "A fight! Click your best trinket to use it.", function() return equipped[Play.Best()] end, function() sim.Use(Play.Best()) end, 5,
         start = function() ranks:Hide(); Play.BossStart() end,
         yours = function() local id = char.rank[1]; return function() return sim.cool[id] ~= nil end end,
-        after = "Big hit! When its effect ends, your next best one lines up by itself." },
-    { "Ranked", "Down he goes, and the swap happens. When your best is ready again, it comes back.", nil, Play.BossDown, 7 },
-
-    { "Profiles", "A profile is two trinkets under one name. Click Travel to wear it.", function() return setButtons[4] end, function() WearSet(4) end, 3,
-        yours = function() return function() return Ease.PairOn(char.sets[4]) end end, after = "Both went on at once." },
-    { "Profiles", "Click it again to go back to what you wore before.", function() return setButtons[4] end, function() Ease.pairAt = 0; WearSet(4) end, 3,
-        yours = function() return function() return not Ease.PairOn(char.sets[4]) end end, after = "And back again." },
-    { "Profiles", "The pencil gives a profile your own name.", function() return setButtons[5].pen end, Play.Type("Hyjal"), 5 },
-    { "Profiles", "Shift + right-click saves the two trinkets you're wearing into a profile.", function() return setButtons[5] end, function() SaveSet(5) end, 5 },
-    { "Profiles", "Add profile makes a sixth one.", function() return setButtons[6] end, nil, 4 },
-
-    { "Settings", "Everything else is behind the gear. Click it.", function() return main.gear end, function() if not options:IsShown() then Ease.ToggleOptions() end end, 1.5,
-        yours = function() return function() return options:IsShown() end end },
-    { "Settings", "There's a theme for each class, and three for anyone. Each character keeps its own.",
-        function() return Play.StyleButton(sim.kept.style == "mage" and "paladin" or "mage") end, Play.Parade, 6.2 },
-    { "Settings", "And back to yours.", function() return Play.StyleButton(sim.kept.style) end, function() ApplyStyle(sim.kept.style) end, 3 },
-    { "Settings", "When I stealth, wear: puts a profile on as you go into stealth, or after a Vanish.", Play.RowOf("When I stealth, wear"), function() char.stealthSet = 1; RefreshOptions() end, 5.5 },
-    { "Settings", "When I mount, wear: puts a profile on while you ride. Your own two go back on when you get off.", Play.RowOf("When I mount, wear"), function() char.stealthSet, char.mountSet = nil, 4; RefreshOptions() end, 5.5 },
-    { "Settings", "After combat, wear: puts a profile on when a fight ends, ready for the next one.", Play.RowOf("After combat, wear"), function() char.mountSet, char.afterSet = nil, 2; RefreshOptions() end, 5.5 },
-    { "Settings", "Keep spares in: moves your spare trinkets into one bag.", Play.RowOf("Keep spares in"), function() char.afterSet = nil; RefreshOptions() end, 4.5 },
-    { "Settings", "Size: drag the slider, or click - and +.", Play.RowOf("Size"), function() db.scale = db.scale + (db.scale >= 1.45 and -.1 or .1); ApplyLayout(); RefreshOptions() end, 3.5 },
-    { "Settings", function() return T == STYLES.float and "Background: how solid the panel is. Your No panel theme has none, so nothing changes here."
-        or "Background: a slider too. How solid the panel is, all the way down to clear." end, Play.RowOf("Background"), function()
-        db.scale = sim.kept.scale
-        ApplyLayout()
-        db.ground = db.ground > .4 and .4 or db.ground > 0 and 0 or 1 -- always something to see
-        Ease.Fade()
-        RefreshOptions()
-    end, 5 },
-    { "Settings", "Drag the panel by any spot that isn't a trinket. This locks it in place.", Play.RowOf("Lock panel in place"), function() db.ground = sim.kept.ground; Ease.Fade(); RefreshOptions() end, 4 },
-    { "Settings", "Sounds and Animations can each be turned off.", Play.RowOf("Animations"), nil, 4 },
-    { "Settings", "Set keys gives any trinket or profile a key. Point at it and press the key you want.", Play.RowOf("Set keys"), nil, 5.5 },
-    { "Settings", "That's everything. The small arrow above Fight folds the panel away. The question mark brings you back here.", function() return main.help end, function() options:Hide() end, 4 },
+        after = "When its effect ends, your next best one lines up by itself." },
+    { "Ranked", "The fight ends, and the swap happens. Your best comes back when it's ready again.", nil, Play.BossDown, 5 },
+    { "Ranked", function() return "It works with your mount too. You mount up, and " .. Play.Called() .. " goes on." end, nil, nil, 4, start = function() char.mountSet = 6; Play.Mount(true) end },
+    { "Ranked", "You get off, and Ranked takes over again. That's everything.", nil, nil, 5, start = function() Play.Mount(false) end },
 }
 -- Where each part starts, and how many steps it has.
 for i, step in ipairs(TOUR) do
@@ -2842,6 +2870,25 @@ function Play.BuildTour()
     boss.left = Text(boss, 9, "label")
     boss.left:SetPoint("RIGHT", -6, 0)
 
+    -- The ride, in the boss's place.
+    local road = CreateFrame("Frame", nil, caption)
+    caption.road = road
+    road:SetPoint("TOPLEFT", 24, -79)
+    road:SetSize(290, 16)
+    road.line = road:CreateTexture(nil, "BORDER")
+    road.line:SetTexture(ART .. "white")
+    road.line:SetSize(214, 1)
+    road.line:SetPoint("BOTTOMLEFT")
+    road.line:SetAlpha(.45)
+    road.horse = road:CreateTexture(nil, "ARTWORK")
+    road.horse:SetTexture("Interface\\Icons\\Ability_Mount_RidingHorse")
+    road.horse:SetTexCoord(.08, .92, .08, .92)
+    road.horse:SetSize(16, 16)
+    road.horse:SetPoint("LEFT")
+    road.label = Text(road, 10, "label")
+    road.label:SetPoint("RIGHT", -2, 0)
+    road:Hide()
+
     -- Four little bars, one for each part, filling as you go.
     caption.bars = {}
     for i = 1, #PARTS do
@@ -2897,6 +2944,7 @@ function Play.BuildTour()
     pointer.ring = Art(pointer, "ARTWORK", "ring64")
     pointer.ring:SetPoint("CENTER", pointer, "TOPLEFT", 3, -2)
     pointer.ring:SetAlpha(0)
+    pointer:Hide()
 
     -- The glow on whatever is yours to click: rings for a trinket, a lit edge for a button.
     beacon = CreateFrame("Frame", nil, UIParent)
@@ -2919,6 +2967,8 @@ function Play.BuildTour()
         for _, f in ipairs({ caption.words, card.words }) do f:SetTextColor(unpack(IVORY)) end
         caption.count:SetTextColor(unpack(GREY))
         for _, b in ipairs(card.rows) do b.note:SetTextColor(unpack(GREY)) end
+        caption.road.line:SetVertexColor(unpack(c))
+        caption.road.label:SetTextColor(unpack(c))
         for _, t in ipairs(caption.bars) do t:SetVertexColor(unpack(c)) end
         for _, t in ipairs(beacon.rings) do t:SetVertexColor(unpack(c)) end
         beacon.glow:SetVertexColor(unpack(c))
@@ -2960,6 +3010,7 @@ function Ease.HideTour()
     if not caption then return end
     caption:Hide()
     caption.boss:Hide()
+    caption.road:Hide()
     card:Hide()
     pointer:Hide()
     Play.Beacon(nil)
@@ -3021,7 +3072,7 @@ function Play.Place(f, beside)
     f:Show()
 end
 
--- menu: pick a part. Otherwise the end: your own trinkets are back, so what's first?
+-- menu: pick a part, from the Parts button. Otherwise the end: your own trinkets are back, so what's first?
 function Ease.Card(menu)
     if menu then
         sim.turn, sim.at = (sim.turn or 0) + 1, nil
@@ -3031,7 +3082,7 @@ function Ease.Card(menu)
     pointer:Hide()
     Play.Beacon(nil)
     card.title:SetText(menu and "How Trinket Helper works" or "You're ready")
-    card.words:SetText(menu and "Play with pretend trinkets and a pretend boss. Pick a part or play it all."
+    card.words:SetText(menu and "Everything here is pretend. Pick a part, or play it all from the start."
         or "Your own trinkets are back. What would you like to do first?")
     local rows = {}
     for i, part in ipairs(PARTS) do
@@ -3040,7 +3091,7 @@ function Ease.Card(menu)
     if not menu then
         rows = {
             { "Set my order", "Rank your own trinkets", function() Ease.HideTour(); Ease.OpenRanks() end },
-            { "Pick a theme", "And the rest of settings", function() Ease.HideTour(); if not options:IsShown() then Ease.ToggleOptions() end end },
+            { "When I mount", "And other settings", function() Ease.HideTour(); if not options:IsShown() then Ease.ToggleOptions() end end },
             { "Set keys", "Swap without the mouse", function() Ease.HideTour(); SetBinding(true) end },
             { "Play again", "Any part you like", function() StartPractice() end },
         }
@@ -3078,7 +3129,7 @@ function Ease.TourStep(mine, at)
         return Ease.Card()
     end
     -- A new part starts from a clean panel.
-    if not mine.at or TOUR[mine.at].part ~= step.part then Play.Tidy() end
+    if not mine.at or TOUR[mine.at].part ~= step.part then Play.Tidy(step.part) end
     mine.at, mine.turn = at, (mine.turn or 0) + 1
     local turn = mine.turn
     local function Now() return sim == mine and mine.turn == turn end
@@ -3126,7 +3177,7 @@ function Ease.TourStep(mine, at)
         C_Timer.After(step[5], Leave)
     end
     Look()
-    C_Timer.After(step.wait or 7, function()
+    C_Timer.After(type(step.wait) == "function" and step.wait() or step.wait or 5, function()
         if not Now() or not mine.act then return end
         helped = true
         if target then Play.PointAt(target, Act) else Act() end
@@ -3148,7 +3199,7 @@ function Ease.Tour(mine)
     mine.seen = {}
     dim:Show()
     Tween(dim, "dark", .5, function(k) dim:SetAlpha(.62 * k) end)
-    Ease.Card(true)
+    Ease.TourStep(mine, 1)
 end
 end
 
@@ -3495,7 +3546,7 @@ function Make.Spot(index)
     spots[index] = b
 end
 
-local function SmallButton(parent, name, width, height, tone)
+local function SmallButton(parent, name, width, height, tone, size)
     local b = CreateFrame("Button", name, parent)
     b:SetSize(width, height)
     Boxes[b] = 3
@@ -3505,7 +3556,7 @@ local function SmallButton(parent, name, width, height, tone)
     b.shine:SetAllPoints()
     b.shine:SetBlendMode("ADD")
     b.shine:SetVertexColor(1, 1, 1, .16)
-    b.label = Text(b, 11, name and "bold" or "window")
+    b.label = Text(b, size or 11, name and "bold" or "window")
     b.label:SetPoint("LEFT", 8, 0)
     b.tone = tone or "normal"
     Skin(function()
@@ -3789,13 +3840,14 @@ function Ease.LeaveRename()
     if not (box:GetText() or ""):find("[^%s|]") then box:SetText(SET_NAMES[box.index] or "") end
     Ease.EndRename(true)
 end
-function Ease.AddProfile()
+-- shown: the demo does it, so the keyboard stays yours
+function Ease.AddProfile(shown)
     if InCombatLockdown() then return Say("Profiles can't be added in combat.", GOLD) end
     char.names = char.names or {}
     char.names[6], SET_NAMES[6] = "Profile 6", "Profile 6"
     char.sets[6] = (Worn(TOP) or Worn(BOTTOM)) and { [TOP] = Worn(TOP), [BOTTOM] = Worn(BOTTOM) } or nil
     Refresh()
-    Ease.Rename(6)
+    Ease.Rename(6, shown)
     Ease.box.fresh = true
 end
 -- shown: only typing along in the demo, so your keyboard stays yours
@@ -4023,11 +4075,47 @@ function Make.Options()
     title:SetPoint("LEFT", options, "TOPLEFT", 26, -25)
     options.title = title
     options.rows = {}
-    -- The looks, three to a row. The first three suit anyone; then one for each class.
+    -- The looks, three to a row, on two pages: the originals and one for each class, then the living ones.
     options.styles = {}
+    options.page = 1
+    local flip = CreateFrame("Button", "TrinketDeckThemes", options)
+    options.flip = flip
+    flip:SetSize(258, 20)
+    flip:SetPoint("TOPLEFT", 22, -42)
+    flip:RegisterForClicks("AnyUp")
+    flip.label = Text(flip, 11, "bold")
+    flip.label:SetPoint("CENTER")
+    for i, x in ipairs({ -1, 1 }) do
+        local arrow = Art(flip, "ARTWORK", "chevron")
+        arrow:SetSize(13, 13)
+        arrow:SetPoint(i == 1 and "LEFT" or "RIGHT", -6 * x, 0)
+        arrow:SetRotation(i == 1 and math.pi or 0)
+        Skin(function() arrow:SetVertexColor(unpack(Ease.Accent())) end)
+    end
+    function options.Page(n)
+        local all = math.ceil(#STYLE_ORDER / 12)
+        options.page = (n - 1) % all + 1
+        flip:SetShown(all > 1)
+        flip.label:SetText(options.page == 1 and "Originals and classes" or all > 2 and "Living themes, " .. options.page - 1 .. " of " .. all - 1 or "Living themes")
+        flip.label:SetTextColor(unpack(T.calm))
+        for i, b in ipairs(options.styles) do b:SetShown(math.ceil(i / 12) == options.page) end
+    end
+    flip:SetScript("OnClick", function(self, button)
+        Click(true)
+        options.Page(options.page + (button == "RightButton" and -1 or 1))
+        self:GetScript("OnEnter")(self)
+    end)
+    flip:SetScript("OnEnter", function(self)
+        Ease.Tip(self)
+        GameTooltip:SetText("Themes")
+        GameTooltip:AddLine("Living themes move all the time, and the whole panel joins in when you swap or use a trinket.", .58, .93, .68, true)
+        GameTooltip:AddLine("Click: next page.  Right-click: back", .58, .93, .68, true)
+        GameTooltip:Show()
+    end)
+    flip:SetScript("OnLeave", function() GameTooltip:Hide() end)
     for i, key in ipairs(STYLE_ORDER) do
-        local b = SmallButton(options, "TrinketDeckStyle" .. i, 85, 24)
-        b:SetPoint("TOPLEFT", 22 + (i - 1) % 3 * 87.5, -45 - math.floor((i - 1) / 3) * 27)
+        local b = SmallButton(options, "TrinketDeckStyle" .. i, 85, 24, nil, #STYLES[key].name > 9 and 9.5 or 11) -- the longest names run a little smaller
+        b:SetPoint("TOPLEFT", 22 + (i - 1) % 3 * 87.5, -65 - math.floor((i - 1) % 12 / 3) * 27)
         b.label:ClearAllPoints()
         b.label:SetPoint("CENTER")
         b.label:SetText(STYLES[key].name)
@@ -4037,13 +4125,14 @@ function Make.Options()
             Ease.Tip(self)
             GameTooltip:SetText("Theme: " .. STYLES[key].name)
             if STYLES[key].class then GameTooltip:AddLine("Made for the " .. key:gsub("razor", "rogue") .. ". Any character can wear it.", 1, 1, 1, true) end
+            if STYLES[key].live then if Ease.more.about[key] then GameTooltip:AddLine(Ease.more.about[key], 1, 1, 1, true) end end
             GameTooltip:AddLine("Changes the look and the animations. Everything works the same. Each of your characters keeps its own.", .58, .93, .68, true)
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         options.styles[i] = b
     end
-    local y = -49 - math.ceil(#STYLE_ORDER / 3) * 27
+    local y = -69 - math.ceil(math.min(12, #STYLE_ORDER) / 3) * 27
     -- With isOn, the row shows a switch. Without it, its value and an arrow.
     local function Row(name, value, help, onClick, isOn)
         local b = SettingRow(options, 258, 24)
@@ -4087,7 +4176,7 @@ function Make.Options()
         function(back) char.stealthSet = Ease.StepSet(char.stealthSet, back) end)
     Row("When I mount, wear", function() return SetName(char.mountSet) end,
         "Puts this profile on when you mount up. What you wore before goes back on when you get off. Ranked swap pauses while you ride. A trinket you picked yourself always wins.",
-        function(back) char.mountSet = Ease.StepSet(char.mountSet, back, 4) end)
+        function(back) char.mountSet = Ease.StepSet(char.mountSet, back, sim and 6 or 4) end)
     Row("After combat, wear", function() return SetName(char.afterSet) end,
         "Puts this profile on when a fight ends, so you're ready for the next one. Not used while Ranked is on.",
         function(back) char.afterSet = Ease.StepSet(char.afterSet, back) end)
@@ -4125,13 +4214,13 @@ function Make.Options()
         Ease.Pin(from, x * was, y * was)
     end, .8, 1.5)
     Row("Background", function(at) return T == STYLES.float and "None" or math.floor((at or db.ground) * 100 + .5) .. "%" end,
-        "How solid the panel's background is, from 100% down to 0%. Settings and the ranked list stop at 60%, so you can still read them. The No panel theme has no background to fade.")
+        "How solid the panel's background is, from 100% down to 0%. Settings and the ranked list stop at 60%, so you can still read them. The Balance theme has no background to fade.")
     Ease.Slide(options.rows[#options.rows], function() return db.ground end, function(v)
         db.ground = v
         Ease.Fade()
     end, 0, 1, true)
     local fade = options.rows[#options.rows].slide
-    Skin(function() -- No panel has nothing to fade
+    Skin(function() -- Balance has no panel to fade
         for _, f in ipairs({ fade, fade.less, fade.more }) do f:SetShown(T ~= STYLES.float) end
     end)
     Row("Lock panel in place", function() return db.locked and "On" or "Off" end,
@@ -4209,6 +4298,7 @@ RefreshOptions = function()
         end
     end
     for _, b in ipairs(options.styles) do Tone(b, b.style == db.style and "on" or "normal") end
+    options.Page(options.page)
     local out = Ease.News.Out()
     options.foot:SetText(out and "You have " .. Ease.News.Mine() .. ". Version " .. out .. " is out." or "Version " .. Ease.News.Mine())
     options.foot:SetTextColor(unpack(out and Ease.Accent() or GREY))
@@ -4506,6 +4596,7 @@ local function ToggleOptions()
     ranks:Hide()
     PlaceBeside(options)
     options:SetShown(not options:IsShown())
+    for i, b in ipairs(options.styles) do if b.style == db.style then options.page = math.ceil(i / 12) end end
     RefreshOptions()
 end
 
@@ -4674,10 +4765,6 @@ end
 local function Idle(dt)
     local wave = math.sin(clock * 7)
     for slot, b in pairs(equipped) do
-        if T == STYLES.float then
-            b.dy = math.sin(clock * .9 + (slot == TOP and 0 or 1.7)) * 2.4
-            Pose(b)
-        end
         if b.next:IsShown() then
             -- leave its size alone until it has finished arriving.
             if T == STYLES.float then b.next.dy = 2 + 2.5 * wave
@@ -4744,6 +4831,14 @@ local function StartDriver()
         if not main:IsVisible() then return end
         for _, b in pairs(equipped) do Pixel.Fuse(b) end
         if db.motion then Idle(dt) end
+        if Ease.more.Live then
+            -- If the game ever refuses one of its pictures, the theme goes still and everything else carries on.
+            local fine, why = pcall(Ease.more.Live, dt, db.motion)
+            if not fine then
+                Ease.more.Live = nil
+                geterrorhandler()(why)
+            end
+        end
         Ease.Watch()
         elapsed = elapsed + dt
         if elapsed < .2 then return end
@@ -4764,6 +4859,29 @@ local function StartDriver()
             Refresh()
         end
     end)
+end
+
+-- Lends the living themes what they draw on and ask about.
+function Ease.Lend()
+    if not Ease.more.Start then return end
+    Ease.more.Start({
+        equipped = equipped, main = main, case = case, mini = Ease.mini.art, behind = Pixel.behind, Skin = Skin, Pose = Pose, ItemIcon = ItemIcon,
+        Theme = function() return T end,
+        Clock = function() return clock end,
+        Ground = function() return db.ground end,
+        Folded = function() return db.mini == true end,
+        Height = function() return main:GetHeight() + bench:GetHeight() end,
+        SlotMask = function(b) return Mask(b.art, b.art, "slot") end,
+        Cool = function(b) -- how much of a cooldown is left, 0 to 1
+            if not b.coolStart or b.working or b.changing or not b.coolLength or b.coolLength <= 0 then return 0 end
+            return Clamp((b.coolStart + b.coolLength - GetTime()) / b.coolLength)
+        end,
+        Spares = function()
+            local list = {}
+            for _, b in ipairs(spots) do if b.id and b:IsShown() and #list < 6 then table.insert(list, b.id) end end
+            return list
+        end,
+    })
 end
 
 -- Anything but a trinket moves the panel: the open spaces, the title, the words and the buttons.
@@ -4790,10 +4908,11 @@ function Make.Mini()
     art:SetFrameLevel(main:GetFrameLevel())
     art:SetAllPoints()
     Panel(art, false, true)
+    mini.art = art
     Ease.Drag(mini)
     Skin(function()
         mini:ClearAllPoints()
-        local inset = T == STYLES.strike and 0 or 9 -- its trinkets lean out further
+        local inset = T == STYLES.strike and 0 or T == STYLES.rogue and 9 or -6 -- as wide as the open panel, so the corners stay clear of the padlocks
         mini:SetPoint("TOPLEFT", main, "TOPLEFT", inset, inset == 0 and -37 or -34)
         mini:SetPoint("BOTTOMRIGHT", main, "TOPRIGHT", -inset, -142)
         art:SetShown(T ~= STYLES.float)
@@ -5075,6 +5194,7 @@ function Make.All()
     Make.Options()
     Make.Ranks()
     Make.Minimap()
+    Ease.Lend()
     -- Esc closes these two like any other window in the game.
     if UISpecialFrames then
         for _, name in ipairs({ "TrinketDeckOptions", "TrinketDeckRanks" }) do table.insert(UISpecialFrames, name) end
@@ -5573,7 +5693,7 @@ function on.PLAYER_LOGIN()
     Refresh()
     -- Runs even while the panel is hidden, so ranked swaps keep working.
     Ease.News.Start()
-    C_Timer.After(3, function() HZ.rode = HZ.Mounted() end) -- once the bags have loaded
+    C_Timer.After(3, function() if sim then sim.rode = HZ.OnMount() else HZ.rode = HZ.Mounted() end end) -- once the bags have loaded
     C_Timer.NewTicker(.5, function()
         HZ.Ride()
         RankStep()

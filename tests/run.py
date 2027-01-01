@@ -1,6 +1,7 @@
 from lupa import lua51
 import os,sys
-STYLES=('float','rogue','strike','warrior','paladin','hunter','razor','priest','shaman','mage','warlock','druid')
+STYLES=('float','rogue','strike','warrior','paladin','hunter','razor','priest','shaman','mage','warlock','druid',
+  'lodestone','contour','fathom','starchart','escapement','tumbler','silk','alembic','gambit','obsidian','resonance','departures','crease','loom','invocation','sandglass','phosphor','fuse','lantern','maelstrom')
 if os.environ.get('ONLY'): STYLES=os.environ['ONLY'].split(',')
 sys.path.insert(0,"tests"); from letters import width
 for style in STYLES:
@@ -17,6 +18,11 @@ for style in STYLES:
 for style in STYLES:
     L=lua51.LuaRuntime(); r=lambda p:L.execute(open(p).read()); L.execute("ARTFILES=setmetatable({},{__index=function() return true end})"); L.globals().LETTERS=width
     r('tests/stub.lua'); L.execute(f"TrinketHelperDB={{style='{style}'}} STYLE='{style}' T_H=70"); r('TrinketHelper/Changelog.lua'); r('TrinketHelper/TrinketHelper.lua'); print(style,end=' '); r('tests/tests_pixel.lua')
+
+if not os.environ.get('ONLY') or 'lodestone' in STYLES:
+    L=lua51.LuaRuntime(); r=lambda p:L.execute(open(p).read()); L.execute("ARTFILES={}"); L.globals().LETTERS=width
+    for f in os.listdir('TrinketHelper/art'): L.execute(f"ARTFILES['{f}']=true ARTFILES['{f.replace('.tga','')}']=true")
+    L.execute('PAINTALL=true'); r('tests/stub.lua'); L.execute("TrinketHelperDB={style='lodestone'} STYLE='lodestone'"); r('TrinketHelper/Changelog.lua'); r('TrinketHelper/TrinketHelper.lua'); r('tests/tests_live.lua')
 
 # COMPASS: its own tests, each style in a fresh game
 for style in STYLES:
@@ -56,7 +62,7 @@ assert not failed,f"{failed} horizon checks failed"
 for style in STYLES:
     count=0
     for case in range(1,99):
-        L=lua51.LuaRuntime(); L.globals().LETTERS=width; L.execute(f"ARTFILES=setmetatable({{}},{{__index=function() return true end}}) STYLE='{style}' CASE={case} TrinketHelperDB={{style='{style}'}}")
+        L=lua51.LuaRuntime(); L.globals().LETTERS=width; L.execute(f"ARTFILES=setmetatable({{}},{{__index=function() return true end}}) STYLE='{style}' CASE={case} PAINTALL=CASE==1 TrinketHelperDB={{style='{style}'}}")
         L.execute(open('tests/stub.lua').read()); L.execute(src)
         try: name=L.execute(open('tests/tests_g21_pixel.lua').read())
         except Exception as e: failed+=1; print('   FAILED g21 pixel',style,case,str(e).split('stack traceback')[0].strip()); count+=1; continue

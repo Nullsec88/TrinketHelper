@@ -5,7 +5,7 @@ if KIND>1 then W.worn[13]=1 end if KIND>2 then W.worn[14]=2; W.bag[0][1]=3 end i
 Fire("PLAYER_LOGIN") Fire("PLAYER_ENTERING_WORLD") Run(1)
 for i=1,6 do eq(_G["TrinketDeckSet"..i].label.text,({"Opener","Fight","Escape","Travel","Raid","Add profile"})[i],"profile name "..i) end
 local function opens(w,b,click,m) ClickB(b,click); Run(.6); eq(w.shown,true,m.." opens"); eq(w.r.SetAlpha==nil or w.r.SetAlpha[1]==1,true,m.." can be seen"); ClickB(w.close,"LeftButton"); eq(w.shown,false,m.." closes") end
-for s=1,12 do ClickB(_G["TrinketDeckStyle"..s],"LeftButton") Run(.5)
+for s=1,32 do ClickB(_G["TrinketDeckStyle"..s],"LeftButton") Run(.5)
   opens(TrinketDeckOptions,TrinketDeckFrame.gear,"LeftButton","settings"); opens(TrinketDeckRanks,TrinketDeckRanked,"RightButton","ranked") end
 for i=1,5 do for _,b in ipairs{"LeftButton","RightButton"} do ClickB(_G["TrinketDeckSet"..i],b) Run(.5) end Hover(_G["TrinketDeckSet"..i]) end
 for _,k in ipairs{"TrinketDeckTop","TrinketDeckBottom"} do Hover(_G[k]) ClickB(_G[k].lock,"LeftButton") Run(.3) ClickB(_G[k].lock,"LeftButton") end

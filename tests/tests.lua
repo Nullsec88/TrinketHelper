@@ -15,7 +15,7 @@ ClickB(spot(3),"LeftButton"); Run(1); worn(3,2,"left click"); eq(W.bag[0][3],1,"
 eq(TrinketDeckSpot3.id,home,"panel spot stable")
 Low(spot(4)); Run(1); worn(3,4,"right click")
 ClickB(spot(4),"LeftButton"); Run(1); worn(4,3,"trade places")
-eq(TrinketDeckTop.icon.r.SetAlpha==nil or TrinketDeckTop.icon.r.SetAlpha[1]==1,true,"icon visible after landing")
+Run(2) eq(TrinketDeckTop.icon.r.SetAlpha==nil or TrinketDeckTop.icon.r.SetAlpha[1]==1,true,"icon visible after landing")
 -- save sets
 ClickB(TrinketDeckSet1,"RightButton"); ClickB(spot(1),"LeftButton"); Low(spot(2)); Run(1); worn(1,2,"two quick picks")
 ClickB(TrinketDeckSet2,"RightButton"); ClickB(TrinketDeckSet1,"LeftButton"); Run(1); worn(4,3,"set")
@@ -73,20 +73,20 @@ do
   for i=1,1800 do Run(.2); if not TrinketDeckTour.shown then break end
     if TrinketDeckTour.at~=last then last=TrinketDeckTour.at; steps=steps+1 end
     saw[T()]=true
-    if TrinketDeckRanks.shown and TrinketDeckRanks.rows[4].shown then saw.list=true end
-    if TrinketDeckSet5.label.text=="Hyjal" then saw.hyjal=true end if TrinketDeckOptions.shown then saw.options=true end
-    if TrinketDeckTop.next.shown and T()=="Swapping" then saw.waits=true end if T()=="Ranked" and (TrinketDeckTop.next.shown or TrinketDeckBottom.next.shown) then saw.nextup=true end
-    if TrinketHelperDB.ground==.4 then saw.fade=true end if TrinketHelperDB.scale~=tonumber(dbWas:match("scale=([%d%.]+)")) then saw.size=true end if TrinketHelperDB.style~=STYLE then saw.theme=true end end
-  for _,k in ipairs{"Swapping","Ranked","Profiles","Settings","list","hyjal","options","waits","nextup","fade","size","theme"} do eq(saw[k],true,"tour shows "..k) end
-  assert(steps>=34,"every step seen "..steps); same("full tour")
+    if TrinketDeckRanks.shown and TrinketDeckRanks.rows[3].shown then saw.list=true end
+    if TrinketDeckSet6.label.text=="Riding" then saw.named=true end if T()=="Mounting" and TrinketDeckTop.icon.tex==TrinketDeckTop.icon.tex and TrinketDeckTour.road.shown then saw.ride=true end if TrinketDeckOptions.shown then saw.options=true end
+    if T()=="Ranked" and (TrinketDeckTop.next.shown or TrinketDeckBottom.next.shown) then saw.nextup=true end
+  end
+  for _,k in ipairs{"The panel","Ranked","Profiles","Mounting","list","named","options","ride","nextup"} do eq(saw[k],true,"tour shows "..k) end
+  assert(steps==20,"every step seen "..steps); same("full tour")
   -- skipping part by part
-  ClickB(row("Demo"),"LeftButton") PlayAll(); Run(2); NextPart(); eq(T(),"Ranked","skip 1"); Run(3); NextPart(); eq(T(),"Profiles","skip 2"); eq(TrinketDeckRanks.shown,false,"list closed"); Run(11); NextPart(); eq(T(),"Settings","skip 3"); Run(6); NextPart(); same("skipped"); Run(60); same("nothing left ticking")
+  ClickB(row("Demo"),"LeftButton") PlayAll(); Run(2); NextPart(); eq(T(),"Profiles","skip 1"); Run(3); NextPart(); eq(T(),"Mounting","skip 2"); Run(11); NextPart(); eq(T(),"Ranked","skip 3"); eq(TrinketDeckOptions.shown,false,"settings closed"); Run(6); NextPart(); same("skipped"); Run(60); same("nothing left ticking")
   -- clicking everything while it runs, then a real pull in the middle of typing a name
   ClickB(row("Demo"),"LeftButton") PlayAll(); Low(TrinketDeckSpot6); ClickB(TrinketDeckTop,"LeftButton"); ClickB(TrinketDeckTop,"RightButton"); Hover(TrinketDeckSpot7); ClickB(TrinketDeckSpot7,"RightButton") TrinketDeckSpot7.described=false TrinketDeckTop.described=false
-  ClickB(TrinketDeckTop.lock,"LeftButton"); ClickB(TrinketDeckSet3,"LeftButton"); Run(3); NextPart(); NextPart(); Run(23)
+  ClickB(TrinketDeckTop.lock,"LeftButton"); ClickB(TrinketDeckSet3,"LeftButton"); Run(3); NextPart(); Run(19.5)
   Combat(true); eq(TrinketDeckTop.next.shown,false,"nothing pretend lined up"); same("real pull"); Run(3); Combat(false); Run(2); same("after the pull"); Run(45); row("Demo")
-  -- the settings part, stopped while another theme is on
-  ClickB(row("Demo"),"LeftButton") PlayAll(); for _=1,3 do NextPart() end Run(12); assert(TrinketHelperDB.style~=STYLE,"another theme"); ClickB(TrinketDeckTour.stop,"LeftButton"); Run(1); same("stopped")
+  -- another theme picked during the demo goes back with everything else
+  ClickB(row("Demo"),"LeftButton") PlayAll(); NextPart() NextPart() Run(8); ClickB(STYLE=="mage" and TrinketDeckStyle1 or TrinketDeckStyle10,"LeftButton") Run(1); assert(TrinketHelperDB.style~=STYLE,"another theme"); ClickB(TrinketDeckTour.stop,"LeftButton"); Run(1); same("stopped")
   -- worn slots empty and no trinkets at all: samples still make it work
   W.worn={}; W.bag[0]={}; Fire("BAG_UPDATE_DELAYED"); Run(1); ClickB(row("Demo"),"LeftButton") PlayAll(); eq(shown(),8,"all samples"); Run(60); ClickB(row("Stop demo"),"LeftButton"); eq(shown(),0,"none again"); Run(40)
 end
@@ -203,7 +203,7 @@ ClickB(row("Set keys"),"LeftButton"); eq(row("Done").back.r.SetVertexColor~=nil,
 if not TrinketDeckOptions.shown then ClickB(TrinketDeckFrame.gear,"LeftButton") end
 for i,k in ipairs{"float","rogue","strike","float"} do
   local b=_G["TrinketDeckStyle"..((i-1)%3+1)]; Hover(b); ClickB(b,"LeftButton"); eq(TrinketHelperDB.style,k,"style"); Run(.5)
-  ClickB(spot(10),"LeftButton"); Run(1); eq(W.worn[13],10,"swap in "..k); ClickB(spot(11),"LeftButton"); Run(1); eq(TrinketDeckTop.icon.r.SetAlpha[1],1,"icon back in "..k)
+  ClickB(spot(10),"LeftButton"); Run(1); eq(W.worn[13],10,"swap in "..k); ClickB(spot(11),"LeftButton"); Run(3); eq(TrinketDeckTop.icon.r.SetAlpha[1],1,"icon back in "..k)
 end
 Combat(true); ClickB(TrinketDeckStyle2,"LeftButton"); Run(1); eq(TrinketDeckTop.w,78,"waits in combat"); Low(spot(9)); Run(1); Combat(false); Run(1); eq(TrinketDeckTop.w,70,"style on after combat"); eq(W.worn[14],9,"queued swap kept")
 -- swap and restyle in the same breath
@@ -215,7 +215,7 @@ print("passed "..n.." checks")
 -- background: steps down and back, only the main panel goes all the way, No panel is left alone
 do local b=row("Background"); TrinketHelperDB.ground=1 ClickB(TrinketDeckStyle2,"LeftButton") Run(.5)
   local case=TrinketDeckTop.parent.bar.parent
-  local function grounds(f) local o={} for i=1,#ALLFRAMES do local t=ALLFRAMES[i] if t.parent==f and (t.tex or ""):find("d_panel") then o[#o+1]=t end end return o end
+  local function grounds(f) local o={} for i=1,#ALLFRAMES do local t=ALLFRAMES[i] if t.parent==f and tostring(t.tex):find("d_panel") then o[#o+1]=t end end return o end
   local g=grounds(case)[1]; assert(g,"rogue ground"); eq(g.r.SetAlpha[1],1,"solid"); ClickB(b.slide.less,"LeftButton"); eq(b.value.text,"95%","one step"); eq(g.r.SetAlpha[1],.95,"fades"); ClickB(b.slide.more,"LeftButton"); eq(b.value.text,"100%","back"); ClickB(b.slide.more,"LeftButton"); eq(b.value.text,"100%","stops at the end")
   local cursor=GetCursorPosition; local sl=b.slide; local function at(k) GetCursorPosition=function() return (sl:GetLeft()+6+52*k)*sl:GetEffectiveScale(),0 end end
   at(.5) sl.scripts.OnMouseDown(sl); eq(g.r.SetAlpha[1],.5,"half, while you drag"); at(-3) sl.scripts.OnUpdate(sl,.1); eq(b.value.text,"0%","all the way down"); sl.scripts.OnMouseUp(sl); eq(sl.scripts.OnUpdate,nil,"let go"); eq(TrinketHelperDB.ground,0,"kept")

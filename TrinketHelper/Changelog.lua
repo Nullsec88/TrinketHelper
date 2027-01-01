@@ -1,5 +1,10 @@
 -- Made from CHANGELOG.md by tools/build.py. Change that file, not this one.
 TrinketHelperNotes = {
+    { "0.14.0", "1 January 2027",
+        { "New", "Twenty living themes. Each is built around one moving idea, and the whole panel joins in when you swap or use a trinket.", "All nine class themes, Rogue's kit and Strike have new animations of their own for a swap, a use and a trinket that's ready again.", "Balance replaces No panel. There's still no background: your trinkets hang from brass wire that tips and settles as you swap.", "Everything plays folded too, and goes still if you turn Animations off." },
+        { "Changed", "The demo starts at once: making a profile, wearing it when you mount, then Ranked. About a minute.", "The themes in settings are now on pages. Click the line above them to turn the page.", "This version has new pictures and fonts, so close the game and start it again. A reload isn't enough." },
+        { "Fixed", "With the panel folded, glows no longer play where your hidden trinkets are.", "Folded, the panel is now as wide as it is open, so trinkets and padlocks stay clear of its border." },
+    },
     { "0.13.0", "1 January 2027",
         { "New", "When I mount, wear: pick a profile in the settings, such as Travel, and it goes on when you mount up.", "Get off, and what you wore before goes back on." },
     },

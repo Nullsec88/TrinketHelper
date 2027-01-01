@@ -52,7 +52,7 @@ local function obj(kind,name,parent)
   function m:CreateAnimation() return obj("Anim",nil,self) end
   function m:SetInventoryItem() return true end
   o.r={} o.pts={} o.idx=#frames+1
-  function m:SetPoint(...) self.pts[#self.pts+1]={...} end
+  function m:SetPoint(...) for i=1,#self.pts do if self.pts[i][1]==(...) then self.pts[i]={...} GEN=GEN+1 return end end self.pts[#self.pts+1]={...} end
   function m:ClearAllPoints() self.pts={} end
   function m:SetAllPoints(t) t=t or self.parent; self.pts={{"TOPLEFT",t,"TOPLEFT",0,0},{"BOTTOMRIGHT",t,"BOTTOMRIGHT",0,0}} end
   function m:SetSize(w,h) assert(w==w and h==h and w>0 and h>0,"bad size "..tostring(w).."x"..tostring(h)); self.w,self.h=w,h; for _,f in ipairs(self.hooks.OnSizeChanged or {}) do f(self,w,h) end end function m:GetSize() return self.w or 0,self.h or 0 end function m:SetRotation(a) self.rot=a end function m:ClearTextureSlice() self.r.SetTextureSliceMargins=nil end function m:SetTextureSliceMode(x) self.tiled=x==1 end function m:SetWidth(w) self.w=w end function m:SetHeight(h) self.h=h end
@@ -62,6 +62,7 @@ local function obj(kind,name,parent)
   function m:CreateFontString(_,layer) local t=obj("FontString",nil,self); t.layer,t.sub=layer,0; return t end
   function m:SetAutoFocus() end function m:HighlightText() end function m:SetMaxLetters() end function m:SetFocus() self.focus=true; FOCUSED=self end function m:ClearFocus() self.focus=false end
   function m:AddMaskTexture(x) self.masks=self.masks or {}; self.masks[#self.masks+1]=x; self.r.AddMaskTexture={x} end
+  function m:CreateLine(_,layer,_,sub) local t=obj('Line',nil,self); t.layer,t.sub=layer or 'ARTWORK',sub or 0; return t end function m:SetStartPoint(...) self.from={...} end function m:SetEndPoint(...) self.to={...} end function m:SetThickness(w) assert(w>0) self.thick=w end
   function m:CreateMaskTexture() return obj("Mask",nil,self) end
   function m:SetPushedTexture() end
   function m:IsVisible() local x=self; while x do if not x.shown then return false end x=x.parent end return true end
@@ -94,10 +95,11 @@ function Fire(e) for i=1,#frames do local f=frames[i]; if f.ev[e] and f.scripts.
 function ClickB(o,b) if o.scripts.OnClick then o.scripts.OnClick(o,b,false) end for _,f in ipairs(o.hooks.PostClick or {}) do f(o,b,false) end end
 function Hover(o) for _,f in ipairs(o.hooks.OnEnter or {}) do f(o) end if o.scripts.OnEnter then o.scripts.OnEnter(o) end end
 function At(d,f) table.insert(W.timers,{t=W.time+d,f=f}) end
+RUNS,RUNAT={},0
 function Run(sec) local stop=W.time+sec; while W.time<stop do W.time=W.time+0.05
   local due={}; for i=#W.timers,1,-1 do if W.timers[i].t<=W.time+1e-6 then table.insert(due,1,table.remove(W.timers,i)) end end
   for _,x in ipairs(due) do x.f() end
-  for i=1,#frames do local f=frames[i]; if f.scripts.OnUpdate and f~=TrinketDeckFrame and f.shown and (f.kind=="Frame" or f.kind=="Button") then f.scripts.OnUpdate(f,0.05) end end
+  for i=RUNAT+1,#frames do local f=frames[i]; if f.kind=="Frame" or f.kind=="Button" then RUNS[#RUNS+1]=f end end RUNAT=#frames for i=1,#RUNS do local f=RUNS[i]; local u=rawget(f,"scripts").OnUpdate; if u and f~=TrinketDeckFrame and f.shown then u(f,0.05) end end
   local m=TrinketDeckFrame; if m and m.shown and m.scripts.OnUpdate then m.scripts.OnUpdate(m,0.05) end end end
 C_Timer={After=At,NewTicker=function(d,f) local t={}; function t:Cancel() self.off=true end
   local function go() if t.off then return end f(); if not t.off then At(d,go) end end At(d,go); return t end}
@@ -141,9 +143,15 @@ W.tip={} C_TooltipInfo={GetItemByID=function(id) return {lines={{leftText="Trink
 ALLFRAMES=frames
 CopyTable=function(t) local o={} for k,v in pairs(t) do o[k]=type(v)=="table" and CopyTable(v) or v end return o end
 
--- the demo opens on a menu: play it all, or jump to the part after this one
+-- the demo starts by itself; its Parts button opens a menu. NextPart jumps to the part after this one
 function PlayAll() if TrinketDeckCard and TrinketDeckCard.shown and TrinketDeckCard.play.shown then ClickB(TrinketDeckCard.play,"LeftButton") end end
-function NextPart() local at={Swapping=1,Ranked=2,Profiles=3,Settings=4}; local n=at[TrinketDeckTour.part]; if not TrinketDeckTour.shown then return end
+function NextPart() local at={["The panel"]=1,Profiles=2,Mounting=3,Ranked=4}; local n=at[TrinketDeckTour.part]; if not TrinketDeckTour.shown then return end
   if n==4 then return ClickB(TrinketDeckTour.stop,"LeftButton") end ClickB(TrinketDeckTour.parts,"LeftButton") ClickB(TrinketDeckCard.rows[n+1],"LeftButton") end
 SetItemRef=function() end hooksecurefunc=hooksecurefunc or function(n,f) local o=_G[n] _G[n]=function(...) o(...) f(...) end end
 IsMounted=function() return W.mounted or false end UnitOnTaxi=function() return W.taxi or false end
+
+-- The game loads the living themes before the main file.
+do local f=assert(io.open((ROOTDIR or "").."TrinketHelper/Themes.lua")); local src=f:read("*a"); f:close(); assert(loadstring(src,"@Themes.lua"))() end
+geterrorhandler=function() return function(e) error(e,0) end end
+-- Painting every step of the long tests takes most of their time, so they paint every sixth. tests_live.lua paints them all.
+if not PAINTALL then local T,n,sum=TrinketHelperThemes,0,0; local live=T.Live; T.Live=function(dt,m) n=n+1; sum=sum+dt; if n%6==0 or not m then live(sum,m); sum=0 end end end

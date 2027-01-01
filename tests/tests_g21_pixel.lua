@@ -2,15 +2,15 @@
 local function ok(v,m) if not v then error(m,2) end end
 local function alpha(o) return o.r.SetAlpha and o.r.SetAlpha[1] or 1 end
 local function login() W.size[0]=40; for i=6,14 do W.bag[0][i+4]=i end Fire("PLAYER_LOGIN"); Fire("PLAYER_ENTERING_WORLD"); Run(1.5) end
-local function style(key) for i=1,12 do local b=_G["TrinketDeckStyle"..i]; if b.style==key then ClickB(b,"LeftButton") end end end
+local function style(key) for i=1,32 do local b=_G["TrinketDeckStyle"..i]; if b.style==key then ClickB(b,"LeftButton") end end end
 local function row(name) for _,b in ipairs(TrinketDeckOptions.rows) do if b.title==name then return b end end end
 local function worn(id) for _=1,100 do Run(.05); if W.worn[13]==id then return end end error("never went on") end
 local top=function() return TrinketDeckTop end
 local cases={
  function() -- a tile's flip and shake never outlive the move that made them
-  if STYLE~="rogue" and STYLE~="strike" then return "skip" end
+  if STYLE~="fuse" and STYLE~="strike" then return "skip" end
   login(); ClickB(TrinketDeckSpot4,"LeftButton"); worn(TrinketDeckSpot4.id); local b=top()
-  for _=1,40 do Run(.05); if (b.flip or 1)<.8 or math.abs(b.dx or 0)>.5 then break end end
+  for _=1,200 do Run(.02); if (b.flip or 1)<.8 or math.abs(b.dx or 0)>.5 then break end end
   ok((b.flip or 1)<.8 or math.abs(b.dx)>.5,"never caught mid-move"); ClickB(b.lock,"LeftButton"); Run(3)
   ok(math.abs((b.flip or 1)-1)<.01,"tile left squashed to "..tostring(b.flip)); ok(math.abs(b.dx or 0)<.01,"tile left "..tostring(b.dx).." to the side") end,
  function() -- Rogue's kit: turning Ranked (or animations) off puts the drop back
@@ -29,9 +29,9 @@ local cases={
   if STYLE=="float" or STYLE=="rogue" or STYLE=="strike" then return "skip" end
   login(); ClickB(TrinketDeckSpot4,"LeftButton"); for _=1,40 do Run(.05); if top().changing then break end end ok(top().changing,"no swap seen")
   style("float"); ok(not top().trace.shown and not top().stem.shown,"old rim light still on"); Run(.05); ok(not top().trace.shown,"old rim light still on") end,
- function() -- the demo changing theme mid-animation: a finished move isn't started again
-  login(); ClickB(row("Demo"),"LeftButton") PlayAll(); for _=1,2000 do Run(.2); if TrinketDeckTour.at==24 then break end end
-  local rows=TrinketDeckOptions.rows; while TrinketDeckTour.at~=25 do Run(.05) end Run(.55); ClickB(TrinketDeckOptions.close,"LeftButton"); ClickB(TrinketDeckFrame.gear,"LeftButton"); Run(2)
+ function() -- a theme picked in the demo, settings opened mid-animation: a finished move isn't started again
+  login(); ClickB(row("Demo"),"LeftButton"); for _=1,2000 do Run(.2); if TrinketDeckTour.at==8 then break end end
+  local rows=TrinketDeckOptions.rows; ClickB(STYLE=="mage" and TrinketDeckStyle1 or TrinketDeckStyle10,"LeftButton"); Run(.55); ClickB(TrinketDeckOptions.close,"LeftButton"); ClickB(TrinketDeckFrame.gear,"LeftButton"); Run(2)
   for i,b in ipairs(rows) do ok(alpha(b)==1,"settings row "..i.." stuck at "..alpha(b)) end end,
  function() -- a class theme's rings around a worn trinket are drawn below the title, Ranked and the profile names
   if STYLE=="float" or STYLE=="rogue" or STYLE=="strike" then return "skip" end
@@ -42,7 +42,7 @@ local cases={
  function() -- the dark cooldown shade waits until the new picture is on
   if STYLE=="float" or STYLE=="rogue" or STYLE=="strike" then return "skip" end
   for i=1,20 do W.usable[i]=true end login(); ClickB(TrinketDeckSpot4,"LeftButton"); local n=0
-  for _=1,60 do Run(.05); if top().changing then n=n+1; ok(not top().veil.shown,"shade over the change") end end ok(n>5,"no change seen"); ok(top().veil.shown,"no shade afterwards"); ok(alpha(top().veil)==.7,"shade at "..alpha(top().veil)) end,
+  for _=1,60 do Run(.05); if top().changing then n=n+1; ok(not top().veil.shown,"shade over the change") end end ok(n>5,"no change seen"); for _,t in ipairs(TrinketHelperThemes.rows) do if t[1]==STYLE and TrinketHelperThemes.themes[t[4]].cool then ok(not top().veil.shown,"two shades") return end end ok(top().veil.shown,"no shade afterwards"); ok(alpha(top().veil)==.7,"shade at "..alpha(top().veil)) end,
  function() -- Held has an outline where there's no bar behind it, and stays so after a theme change and back
   login(); if STYLE=="strike" then return "skip" end
   ok(top().tag.r.SetFont[3]=="OUTLINE","no outline"); style("strike"); ok(top().tag.r.SetFont[3]=="","outline on Strike's bar"); style(STYLE); ok(top().tag.r.SetFont[3]=="OUTLINE","no outline any more") end,
@@ -56,10 +56,10 @@ local cases={
   local a,b,s=c(top().lit),c(TrinketDeckBottom.lit),c(TrinketDeckSpot5.lit); ok(top().lit.shown and TrinketDeckSpot5.lit.shown,"not lit")
   style(STYLE=="hunter" and "mage" or "hunter"); Run(1); local a2,s2=c(top().lit),c(TrinketDeckSpot5.lit); style(STYLE); Run(1)
   ok(a2~=a,"locked outline kept its old colour"); ok(s2~=s,"spare's outline kept its old colour"); ok(c(top().lit)==a and c(TrinketDeckSpot5.lit)==s,"not back to the first") end,
- function() -- the demo's hand stays on the Size row while the size changes, and glides from there
-  login(); ClickB(row("Demo"),"LeftButton") PlayAll(); for _=1,8000 do Run(.05); if TrinketDeckTour.at==31 then break end end
+ function() -- the demo's hand lands on the mount row, at any size
+  login(); for _=1,4 do ClickB(row("Size").slide.more,"LeftButton") end Run(1); ClickB(row("Demo"),"LeftButton"); for _=1,8000 do Run(.05); if TrinketDeckTour.at==8 then break end end
   local hand; for _,o in ipairs(ALLFRAMES) do if o.kind=="Texture" and type(o.tex)=="string" and o.tex:find("F_hand") then hand=o.parent end end
-  Run(2.5); local s=row("Size"); local x,y=s:GetCenter(); local p=hand.pts[1]; ok(math.abs(p[4]-x)<1 and math.abs(p[5]-y)<1,"hand is "..math.floor(p[4]-x+.5)..","..math.floor(p[5]-y+.5).." off the Size row") end,
+  Run(1.2); local s=row("When I mount, wear"); local x,y=s:GetCenter(); local p=hand.pts[1]; ok(math.abs(p[4]-x)<1 and math.abs(p[5]-y)<1,"hand is "..math.floor(p[4]-x+.5)..","..math.floor(p[5]-y+.5).." off the row") end,
  function() -- after the panel's size changes, profile names are measured again and stay off their key and pencil
   TrinketHelperCharDB={names={[2]="Hyjal bosses",[4]="Stormrage",[5]="Blackwing",[6]="Profile 6"},keys={["CTRL-ALT-F12"]="TrinketDeckSet2",["ALT-F10"]="TrinketDeckSet4"}} login()
   for _=1,8 do ClickB(row("Size").slide.more,"LeftButton"); Run(.5); for i=1,6 do local b=_G["TrinketDeckSet"..i]; local key=(b.key.text or "")~=""

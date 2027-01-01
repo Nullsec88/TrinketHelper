@@ -2,15 +2,21 @@
 
 # Trinket Helper
 
-A trinket manager for **World of Warcraft: Forever**. See every trinket you own, choose which slot each one goes in, and line up swaps in the middle of a fight so they go on the moment combat ends.
-
-![Lining up two trinkets in a fight](docs/page/swap.gif)
+A trinket manager for **World of Warcraft: Forever**. Put your trinkets in order once. It keeps your best two on, brings in the next when one is used, and wears a riding pair while you're mounted. Get off, and you're back to what you had.
 
 ![Ranked keeps your best two on](docs/page/ranked.gif)
 
-![Profiles switch both at once](docs/page/profiles.gif)
+![Mount up and your riding pair goes on; get off and Ranked takes over again](docs/page/mount.gif)
 
-![All twelve themes](docs/page/themes.png)
+![Making a riding profile](docs/page/profile.gif)
+
+![Lining up two trinkets in a fight](docs/page/swap.gif)
+
+![The originals and one for each class](docs/page/themes.png)
+
+**Twenty living themes.** They move all the time, and the whole panel joins in when you swap or use a trinket.
+
+![Twenty living themes](docs/page/living.jpg)
 
 ## Install
 
@@ -32,17 +38,18 @@ Your settings, rankings and profiles are kept every time. After an update, a win
 
 ## What it does
 
-![The demo: pick a part, take your turn, fight the boss](docs/demo.png)
+![The demo: make a profile, wear it when you mount, then Ranked](docs/demo.png)
 
 - **Swap:** click a trinket for the top slot, Shift-click for the bottom slot. In a fight it lines up and waits, because the game doesn't allow swaps in combat.
 - **Ranked:** put your trinkets in order, best first. When you use one, the next ready one goes on, and the best comes back when it's ready again.
 - **Lock and keep on:** lock a trinket in its slot whatever the ranking says, and set how long each one stays on after you use it.
-- **Profiles:** six named pairs, such as Opener, Fight or Raid. One click puts both on. They can also go on when you stealth, when you mount up, or when a fight ends.
+- **Profiles:** six named pairs, such as Opener, Fight or Raid. One click puts both on. They can also go on when you stealth or when a fight ends.
+- **When I mount:** choose a profile for riding. It goes on when you mount, and what you had before comes back when you get off. If Ranked was on, it takes over again.
 - **Keys:** give any trinket or profile a key.
 - **Themes:** one for each class and three for anyone. Each character keeps its own.
 - **Small when you want it:** the arrow under *Set order* folds the panel down to the two trinkets you're wearing.
 
-Everything is on buttons with help when you hover. New to it? Click the **?** on the panel and play the demo. Nothing you own is used or swapped.
+Everything is on buttons with help when you hover. New to it? Click the **?** on the panel for a demo of about a minute. Nothing you own is used or swapped.
 
 *The pictures here use placeholder icons. In the game you see your own trinkets.*
 

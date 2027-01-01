@@ -41,7 +41,14 @@ jobs:
           - ONLY=warrior,paladin,hunter python3 tests/run.py
           - ONLY=razor,priest,shaman python3 tests/run.py
           - ONLY=mage,warlock,druid python3 tests/run.py
-          - python3 tests/fit.py
+          - ONLY=lodestone,contour,fathom,starchart,escapement python3 tests/run.py
+          - ONLY=tumbler,silk,alembic,gambit,obsidian python3 tests/run.py
+          - ONLY=resonance,departures,crease,loom,invocation python3 tests/run.py
+          - ONLY=sandglass,phosphor,fuse,lantern,maelstrom python3 tests/run.py
+          - python3 tests/audit.py && python3 tests/border.py
+          - ONLY=float,rogue,strike,warrior,paladin,hunter,razor,priest,shaman,mage,warlock,druid python3 tests/fit.py
+          - ONLY=lodestone,contour,fathom,starchart,escapement,tumbler,silk,alembic,gambit,obsidian python3 tests/fit.py
+          - ONLY=resonance,departures,crease,loom,invocation,sandglass,phosphor,fuse,lantern,maelstrom python3 tests/fit.py
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -16,7 +16,7 @@ function CheckThread()
   for i=1,#ALLFRAMES do local f=ALLFRAMES[i]
     if f.kind=="Texture" and type(f.tex)=="string" and f.layer~="HIGHLIGHT" then local name=f.tex:match("art\\(.+)$")
       local o=f; local seen=true; local root; while o do if not o.shown then seen=false end if o==TrinketDeckFrame or o==TrinketDeckOptions or o==TrinketDeckRanks then root=o end o=o.parent end
-      if name and seen and root and not SKIP[name] then
+      if name and seen and root and not SKIP[name] and not name:find("^L_") and name~="F_mote" and name~="F_blade" then -- drifting light and mist may cross it
         local x,y,w,h=Rect(f); local a,b,c,d=INK(name):match("([^,]+),([^,]+),([^,]+),([^,]+)")
         local l,t,r2,bt=x+w*a,y+h*b,x+w*c,y+h*d; local X,Y,WW,HH=Rect(root); if root==TrinketDeckFrame then local bench=select(1,Rect(root)); local cs; for k=1,#ALLFRAMES do local q=ALLFRAMES[k]; if q.stitch and q.parent==TrinketDeckFrame then cs=q end end X,Y,WW,HH=Rect(cs) end
         local over=math.max(X+THREAD-l,r2-(X+WW-THREAD),Y+THREAD-t,bt-(Y+HH-THREAD)); if over>0 then Bad("on the stitching",name,nil,over) end
@@ -101,7 +101,11 @@ def one(job):
     return L.globals().CHECKED,[(k,v,ppu,panel) for k,v in L.globals().FOUND.items()]+[(style+' watch: '+m.key+' '+str(m.what),m.over,ppu,panel) for m in (L.globals().TrinketHelperDB.misfits or L.table()).values()]
 if __name__=='__main__':
     from multiprocessing import Pool
-    ALL=('float','rogue','strike','warrior','paladin','hunter','razor','priest','shaman','mage','warlock','druid'); jobs=[(s,a,b) for s in ALL for a in (.9,1.167,1.5) for b in (.8,1,1.5)]
+    ALL=('float','rogue','strike','warrior','paladin','hunter','razor','priest','shaman','mage','warlock','druid')
+    LIVE=('lodestone','contour','fathom','starchart','escapement','tumbler','silk','alembic','gambit','obsidian','resonance','departures','crease','loom','invocation','sandglass','phosphor','fuse','lantern','maelstrom')
+    if os.environ.get('ONLY'): ALL=tuple(x for x in ALL+LIVE if x in os.environ['ONLY'].split(','))
+    else: ALL+=LIVE
+    jobs=[(s,a,b) for s in ALL for a in (.9,1.167,1.5) for b in (.8,1,1.5)]
     bad={}; n=0
     with Pool() as P:
         for c,f in P.imap_unordered(one,jobs):

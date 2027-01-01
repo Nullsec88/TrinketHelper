@@ -19,7 +19,7 @@ for n=1,150 do local r=math.random(19); LASTR=r local cw=ser(W.bag)..ser(W.worn)
  elseif r==16 then local a,b=shown[math.random(#shown)],shown[math.random(#shown)] a.scripts.OnDragStart(a) W.over=math.random()<.5 and b or TrinketDeckBottom Run(.2) a.scripts.OnDragStop(a) W.over=nil
  elseif r==17 then local q=TrinketDeckOptions.rows q=q[math.random(#q)] ClickB(q.slide and (math.random()<.5 and q.slide.less or q.slide.more) or q,"LeftButton") if W.over then end if TrinketDeckFrame.shown==false then TrinketHelperDB.shown=true end
  elseif r==19 then W.mounted=not W.mounted
- elseif r==18 then ClickB(_G["TrinketDeckStyle"..math.random(12)],"LeftButton") end
+ elseif r==18 then ClickB(_G["TrinketDeckStyle"..math.random(32)],"LeftButton") end
  local now=row("Stop demo")~=nil if now and not WAS then SIM=1 BAGS=ser(W.bag)..ser(W.worn) end WAS=now
  if now and SIM and not W.combat then PR=(PR or 0)+1 assert(ser(W.bag)..ser(W.worn)==BAGS or OUT,"practice touched real bags") assert(TrinketDeckTop.attr.type1==nil,"real use live in practice") end OUT=nil
  local hp=TrinketHelperDB.style for k=1,2 do if TrinketDeckCard and TrinketDeckCard.shown then local c=TrinketDeckCard ClickB(({c.stop,c.play.shown and c.play or c.rows[1],c.rows[1],c.rows[2],c.rows[3],c.rows[4]})[math.random(6)],"LeftButton") REST=true elseif TrinketDeckTour and TrinketDeckTour.shown and math.random()<.35 then local c=TrinketDeckTour ClickB(({c.next,c.next,c.next,c.parts,c.stop})[math.random(5)],"LeftButton") REST=true elseif math.random()<.06 then ClickB(TrinketDeckFold,"LeftButton") elseif math.random()<.04 then ClickB(TrinketDeckHelp,"LeftButton") REST=true end end if REST and not row("Stop demo") then WAS=false end REST=nil
@@ -31,7 +31,7 @@ if not TrinketHelperCharDB.ranked then assert(not TrinketDeckTop.next.shown and 
 bad=0; pr=0
 for seed in range(96):
     L=lua51.LuaRuntime(); L.globals().LETTERS=width; L.globals().ADDON=src
-    L.execute(f"SEED={seed} STYLE='{['float','rogue','strike','warrior','paladin','hunter','razor','priest','shaman','mage','warlock','druid'][seed%12]}' ARTFILES=setmetatable({{}},{{__index=function() return true end}})"); L.execute(open('tests/stub.lua').read())
+    L.execute(f"SEED={seed} STYLE='{['float','rogue','strike','warrior','paladin','hunter','razor','priest','shaman','mage','warlock','druid','lodestone','contour','fathom','starchart','escapement','tumbler','silk','alembic','gambit','obsidian','resonance','departures','crease','loom','invocation','sandglass','phosphor','fuse','lantern','maelstrom'][seed%32]}' ARTFILES=setmetatable({{}},{{__index=function() return true end}})"); L.execute(open('tests/stub.lua').read())
     try:
         L.execute(T+SER+F)
         pr+=L.globals().PR or 0

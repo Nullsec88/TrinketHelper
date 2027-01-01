@@ -1,2 +1,5 @@
 dist/
 __pycache__/
+tools/preview/site/
+tools/preview/node_modules/
+tools/preview/package*.json

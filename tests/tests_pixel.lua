@@ -1,5 +1,6 @@
 -- Team Pixel: one block per change. Runs in a fresh game, in every style.
 local n=0
+local LIVING; for _,t in ipairs(TrinketHelperThemes.rows) do if t[1]==STYLE then LIVING=TrinketHelperThemes.themes[t[4]] end end
 local function eq(a,b,m) n=n+1; if a~=b then error("PIXEL "..m..": got "..tostring(a).." want "..tostring(b),2) end end
 local function ok(v,m) n=n+1; if not v then error("PIXEL "..m,2) end end
 local function spot(id) for i=1,36 do local s=_G["TrinketDeckSpot"..i]; if s.shown and s.id==id then return s end end error("no spot "..id) end
@@ -12,7 +13,7 @@ Fire("PLAYER_LOGIN"); Fire("PLAYER_ENTERING_WORLD"); Run(1); top,bot=TrinketDeck
 eq(top.fuse.shown,false,"1 no fuse at rest"); Combat(true); UseT(13,120); Run(.3)
 eq(top.fuse.shown,true,"1 fuse lit"); eq(top.fuseText.text,"20","1 seconds"); eq(top.cooldown.r.SetHideCountdownNumbers[1],true,"1 one number at a time"); eq(top.wipe.shown,false,"1 bright while it works")
 local side=STYLE=="strike" and "w" or "h"; local was=top.fuse[side]; Run(10); ok(top.fuse[side]<was*.7,"1 burns down"); eq(top.fuseText.text,"10","1 ten left"); eq(bot.fuse.shown,false,"1 other slot dark")
-Run(10); eq(top.fuse.shown,false,"1 out"); eq(top.fuseText.shown,false,"1 number gone"); eq(top.cooldown.r.SetHideCountdownNumbers[1],false,"1 cooldown number back"); if STYLE=="rogue" or STYLE=="strike" then eq(top.wipe.shown,true,"1 cooldown shows now") elseif STYLE~="float" then eq(top.veil.shown,true,"1 dimmed now") end
+Run(10); eq(top.fuse.shown,false,"1 out"); eq(top.fuseText.shown,false,"1 number gone"); eq(top.cooldown.r.SetHideCountdownNumbers[1],false,"1 cooldown number back"); if STYLE=="rogue" or STYLE=="strike" then eq(top.wipe.shown,true,"1 cooldown shows now") elseif STYLE~="float" and not (LIVING and LIVING.cool) then eq(top.veil.shown,true,"1 dimmed now") end
 Combat(false); UseT(14,120); Run(1); eq(bot.fuse.shown,false,"1 no effect time, no fuse")
 ClickB(spot(3),"LeftButton"); Run(1); eq(top.fuse.shown,false,"1 not on the wrong trinket"); W.cd={}; Fire("BAG_UPDATE_COOLDOWN"); Run(1)
 -- 2: dragging; now worn 3,2
@@ -34,8 +35,7 @@ rows[1].scripts.OnDragStart(rows[1]); W.over=rows[3]; Run(.1); eq(d.line.shown,t
 ClickB(TrinketDeckRanks.close,"LeftButton"); TrinketHelperCharDB.rank={}
 -- 5: trading places crosses over; the lined-up picture grows in; the cog turns by the clock
 local function flying() for i=1,#ALLFRAMES do local f=ALLFRAMES[i]; if f.shade and f.icon and f.lit and f.shown and f.pts[1] and (f.pts[1][2]==top or f.pts[1][2]==bot) and f~=d then return f end end end
-ClickB(spot(W.worn[14]),"LeftButton"); local f; for _=1,20 do Run(.05); f=flying(); if f or (STYLE~="float" and STYLE~="strike") then break end end
-if STYLE=="float" or STYLE=="strike" then ok(f,"5 crossing"); ok(f.h>=T_H,"5 full size all the way") end Run(1); eq(alpha(top.icon),1,"5 top visible"); eq(alpha(bot.icon),1,"5 bottom visible")
+ClickB(spot(W.worn[14]),"LeftButton"); Run(2.6); eq(alpha(top.icon),1,"5 top visible"); eq(alpha(bot.icon),1,"5 bottom visible")
 Combat(true); ClickB(spot(5),"LeftButton"); Run(.05); if STYLE~="strike" then ok(top.next.scale<.95,"5 grows in, got "..top.next.scale) end Run(1); ClickB(top.next,"LeftButton"); Combat(false); Run(.5)
 Hover(TrinketDeckFrame.gear); TrinketDeckFrame.gear.angle=0; Run(1); ok(math.abs(TrinketDeckFrame.gear.angle+3)<.31,"5 cog speed "..TrinketDeckFrame.gear.angle); Leave(TrinketDeckFrame.gear)
 -- 6: saving a pair
@@ -46,5 +46,5 @@ TrinketHelperDB.motion=false; TrinketHelperCharDB.sets[3]=nil; ClickB(TrinketDec
 W.cd={}; ClickB(spot(1),"LeftButton"); Run(1); UseT(13,120); Run(.3); eq(top.fuse.shown,true,"off: fuse still burns"); TrinketHelperDB.motion=true
 -- three trinkets, then none, then each style in turn
 W.bag={[0]={},[1]={},[2]={},[3]={},[4]={}}; W.worn={}; Fire("BAG_UPDATE_DELAYED"); Run(1); Hover(TrinketDeckSet2); Run(.2); eq(top.fuse.shown,false,"empty slot: no fuse"); Leave(TrinketDeckSet2)
-for i=1,12 do ClickB(_G["TrinketDeckStyle"..i],"LeftButton"); Run(.5) end
+for i=1,32 do ClickB(_G["TrinketDeckStyle"..i],"LeftButton"); Run(.5) end
 print("pixel "..n.." checks")
