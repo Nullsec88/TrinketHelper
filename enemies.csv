@@ -1,0 +1,621 @@
+map,dungeon,creature,name,type,rank,count,immune,holy,fire,nature,frost,shadow,arcane
+33,Shadowfang Keep,2529,Son of Arugal,Humanoid,1,8.0,,0,0,0,0,0,0
+33,Shadowfang Keep,3851,Shadowfang Whitescalp,Humanoid,1,7.0,Frost,0,0,0,0,0,0
+33,Shadowfang Keep,3853,Shadowfang Moonwalker,Humanoid,1,14.0,,0,0,0,0,0,0
+33,Shadowfang Keep,3854,Shadowfang Wolfguard,Humanoid,1,1.0,,0,0,0,0,0,0
+33,Shadowfang Keep,3855,Shadowfang Darksoul,Humanoid,1,12.0,Shadow,0,0,0,0,0,0
+33,Shadowfang Keep,3857,Shadowfang Glutton,Humanoid,1,4.0,,0,0,0,0,0,0
+33,Shadowfang Keep,3859,Shadowfang Ragetooth,Humanoid,1,8.0,,0,0,0,0,0,0
+33,Shadowfang Keep,3861,Bleak Worg,Beast,1,8.0,,0,0,0,0,0,0
+33,Shadowfang Keep,3862,Slavering Worg,Beast,1,9.0,,0,0,0,0,0,0
+33,Shadowfang Keep,3863,Lupine Horror,Undead,1,7.0,,0,0,0,0,0,0
+33,Shadowfang Keep,3864,Fel Steed,Beast,1,1.5,,0,0,0,0,0,0
+33,Shadowfang Keep,3865,Shadow Charger,Beast,1,1.5,,0,0,0,0,0,0
+33,Shadowfang Keep,3866,Vile Bat,Beast,1,1.0,,0,0,0,0,0,0
+33,Shadowfang Keep,3868,Blood Seeker,Beast,1,1.0,,0,0,0,0,0,0
+33,Shadowfang Keep,3872,Deathsworn Captain,Undead,2,1.0,,0,0,0,0,0,0
+33,Shadowfang Keep,3873,Tormented Officer,Undead,1,6.0,,0,0,0,0,0,0
+33,Shadowfang Keep,3875,Haunted Servitor,Undead,1,19.0,,0,0,0,0,0,0
+33,Shadowfang Keep,3877,Wailing Guardsman,Undead,1,10.0,,0,0,0,0,0,0
+33,Shadowfang Keep,3886,Razorclaw the Butcher,Humanoid,1,1.0,,0,0,0,0,0,0
+33,Shadowfang Keep,3887,Baron Silverlaine,Undead,1,1.0,,0,0,0,0,0,0
+33,Shadowfang Keep,3914,Rethilgore,Humanoid,1,1.0,,0,0,0,0,0,0
+33,Shadowfang Keep,3927,Wolf Master Nandos,Humanoid,1,1.0,,0,0,0,0,0,0
+33,Shadowfang Keep,4274,Fenrus the Devourer,Beast,1,1.0,,0,0,0,0,0,0
+33,Shadowfang Keep,4275,Archmage Arugal,Humanoid,1,1.0,,0,0,0,0,0,0
+33,Shadowfang Keep,4278,Commander Springvale,Undead,1,1.0,,0,0,0,0,0,0
+33,Shadowfang Keep,4279,Odo the Blindwatcher,Humanoid,1,1.0,,0,0,0,0,0,0
+33,Shadowfang Keep,5058,Wolfguard Worg,Beast,0,1.0,,0,0,0,0,0,0
+33,Shadowfang Keep,10000,Arugal,Humanoid,1,1.0,,0,0,0,0,0,0
+33,Shadowfang Keep,14682,Sever,Undead,1,1.0,,0,0,0,0,0,0
+34,The Stockade,1663,Dextren Ward,Humanoid,1,3.0,,0,0,0,0,0,0
+34,The Stockade,1666,Kam Deepfury,Humanoid,1,1.0,,0,0,0,0,0,0
+34,The Stockade,1696,Targorr the Dread,Humanoid,1,4.0,,0,0,0,0,0,0
+34,The Stockade,1706,Defias Prisoner,Humanoid,1,22.17,,0,0,0,0,0,0
+34,The Stockade,1707,Defias Captive,Humanoid,1,20.67,,0,0,0,0,0,0
+34,The Stockade,1708,Defias Inmate,Humanoid,1,20.5,,0,0,0,0,0,0
+34,The Stockade,1711,Defias Convict,Humanoid,1,8.33,,0,0,0,0,0,0
+34,The Stockade,1715,Defias Insurgent,Humanoid,1,19.33,,0,0,0,0,0,0
+34,The Stockade,1716,Bazil Thredd,Humanoid,1,1.0,,0,0,0,0,0,0
+34,The Stockade,1717,Hamhock,Humanoid,1,1.0,,0,0,0,0,0,0
+34,The Stockade,1720,Bruegal Ironknuckle,Humanoid,2,4.0,,0,0,0,0,0,0
+36,The Deadmines,598,Defias Miner,Humanoid,0,48.0,,0,0,0,0,0,0
+36,The Deadmines,622,Goblin Engineer,Humanoid,1,6.0,,0,0,0,0,0,0
+36,The Deadmines,634,Defias Overseer,Humanoid,1,6.0,,0,10,10,10,10,10
+36,The Deadmines,636,Defias Blackguard,Humanoid,1,4.0,,0,10,10,10,10,10
+36,The Deadmines,639,Edwin VanCleef,Humanoid,2,1.0,,0,0,0,0,0,0
+36,The Deadmines,641,Goblin Woodcarver,Humanoid,1,13.0,,0,0,0,0,0,0
+36,The Deadmines,642,Sneed's Shredder,Mechanical,1,1.0,,0,0,0,0,0,0
+36,The Deadmines,644,Rhahk'Zor,Humanoid,1,1.0,,0,0,0,0,0,0
+36,The Deadmines,645,Cookie,Humanoid,1,1.0,,0,0,0,0,0,0
+36,The Deadmines,646,Mr. Smite,Humanoid,1,1.0,,0,0,0,0,0,0
+36,The Deadmines,647,Captain Greenskin,Humanoid,1,1.0,,0,0,0,0,0,0
+36,The Deadmines,657,Defias Pirate,Humanoid,1,20.5,,0,10,10,10,10,10
+36,The Deadmines,1725,Defias Watchman,Humanoid,1,2.0,,0,0,0,0,0,0
+36,The Deadmines,1729,Defias Evoker,Humanoid,1,6.0,,0,10,10,10,10,10
+36,The Deadmines,1731,Goblin Craftsman,Humanoid,1,13.0,,0,0,0,0,0,0
+36,The Deadmines,1732,Defias Squallshaper,Humanoid,1,20.5,,0,10,10,10,10,10
+36,The Deadmines,1763,Gilnid,Humanoid,1,1.0,,0,0,0,0,0,0
+36,The Deadmines,3586,Miner Johnson,Humanoid,2,1.0,,0,0,0,0,0,0
+36,The Deadmines,3947,Goblin Shipbuilder,Humanoid,1,16.0,,0,0,0,0,0,0
+36,The Deadmines,4416,Defias Strip Miner,Humanoid,0,27.0,,0,0,0,0,0,0
+36,The Deadmines,4417,Defias Taskmaster,Humanoid,1,4.5,,0,10,10,10,10,10
+36,The Deadmines,4418,Defias Wizard,Humanoid,1,3.5,,0,10,10,10,10,10
+43,Wailing Caverns,3636,Deviate Ravager,Beast,1,14.0,,0,0,0,0,0,0
+43,Wailing Caverns,3637,Deviate Guardian,Beast,1,14.0,,0,0,0,0,0,0
+43,Wailing Caverns,3640,Evolving Ectoplasm,None,1,12.0,,0,0,0,0,0,0
+43,Wailing Caverns,3653,Kresh,Beast,1,1.0,,0,0,0,0,0,0
+43,Wailing Caverns,3669,Lord Cobrahn,Humanoid,1,1.0,,0,0,0,0,0,0
+43,Wailing Caverns,3670,Lord Pythas,Humanoid,1,1.0,,0,0,0,0,0,0
+43,Wailing Caverns,3671,Lady Anacondra,Humanoid,1,2.0,,0,0,0,0,0,0
+43,Wailing Caverns,3673,Lord Serpentis,Humanoid,1,1.0,,0,0,0,0,0,0
+43,Wailing Caverns,3674,Skum,Beast,1,1.0,Nature,0,0,0,0,0,0
+43,Wailing Caverns,3840,Druid of the Fang,Humanoid,1,65.0,,0,0,40,0,0,0
+43,Wailing Caverns,5048,Deviate Adder,Beast,1,7.0,,0,0,0,0,0,0
+43,Wailing Caverns,5053,Deviate Crocolisk,Beast,0,14.0,,0,0,0,0,0,0
+43,Wailing Caverns,5055,Deviate Lasher,None,0,52.0,,0,0,0,0,0,0
+43,Wailing Caverns,5056,Deviate Dreadfang,Beast,1,13.0,,0,0,0,0,0,0
+43,Wailing Caverns,5755,Deviate Viper,Beast,1,8.0,,0,0,0,0,0,0
+43,Wailing Caverns,5756,Deviate Venomwing,Beast,1,11.0,,0,0,0,0,0,0
+43,Wailing Caverns,5761,Deviate Shambler,Elemental,1,22.0,,0,100,100,100,100,100
+43,Wailing Caverns,5775,Verdan the Everliving,Elemental,1,1.0,,0,0,0,0,0,0
+43,Wailing Caverns,5912,Deviate Faerie Dragon,Dragonkin,2,1.0,,0,0,0,0,0,0
+43,Wailing Caverns,5914,Deviate Nightmare,None,0,15.0,,0,0,0,0,0,0
+43,Wailing Caverns,8886,Deviate Python,Beast,0,11.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4420,Overlord Ramtusk,Humanoid,1,1.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4421,Charlga Razorflank,Humanoid,1,1.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4422,Agathelos the Raging,Beast,1,1.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4424,Aggem Thorncurse,Humanoid,1,1.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4427,Ward Guardian,Humanoid,1,2.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4428,Death Speaker Jargba,Humanoid,1,1.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4435,Razorfen Warrior,Humanoid,1,2.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4436,Razorfen Quilguard,Humanoid,1,10.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4437,Razorfen Warden,Humanoid,1,7.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4438,Razorfen Spearhide,Humanoid,2,2.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4440,Razorfen Totemic,Humanoid,1,4.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4442,Razorfen Defender,Humanoid,1,19.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4511,Agam'ar,Beast,1,15.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4512,Rotting Agam'ar,Beast,1,3.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4514,Raging Agam'ar,Beast,1,15.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4515,Death's Head Acolyte,Humanoid,1,2.0,,0,0,0,0,0,45
+47,Razorfen Kraul,4516,Death's Head Adept,Humanoid,1,9.0,,0,0,0,0,0,45
+47,Razorfen Kraul,4517,Death's Head Priest,Humanoid,1,4.0,,0,0,0,0,0,45
+47,Razorfen Kraul,4518,Death's Head Sage,Humanoid,1,7.0,,0,0,0,0,0,45
+47,Razorfen Kraul,4519,Death's Head Seer,Humanoid,1,5.0,,0,0,0,0,0,45
+47,Razorfen Kraul,4520,Razorfen Geomancer,Humanoid,1,4.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4522,Razorfen Dustweaver,Humanoid,1,3.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4523,Razorfen Groundshaker,Humanoid,1,7.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4525,Razorfen Earthbreaker,Humanoid,1,5.0,,0,70,0,0,100,0
+47,Razorfen Kraul,4530,Razorfen Handler,Humanoid,1,4.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4531,Razorfen Beast Trainer,Humanoid,1,2.0,,0,70,0,0,100,0
+47,Razorfen Kraul,4532,Razorfen Beastmaster,Humanoid,1,3.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4538,Kraul Bat,Beast,1,13.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4539,Greater Kraul Bat,Beast,1,7.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4541,Blood of Agamaggan,None,1,5.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4623,Quilguard Champion,Humanoid,1,17.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4625,Death's Head Ward Keeper,Humanoid,0,2.0,,0,0,0,0,0,0
+47,Razorfen Kraul,4842,Earthcaller Halmgar,Humanoid,2,1.0,,0,0,0,0,0,0
+47,Razorfen Kraul,6035,Razorfen Stalker,Humanoid,1,4.0,,0,0,0,0,0,0
+47,Razorfen Kraul,6168,Roogug,Humanoid,1,1.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4798,Fallenroot Shadowstalker,Demon,1,14.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4799,Fallenroot Hellcaller,Demon,1,11.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4805,Blackfathom Sea Witch,Humanoid,1,30.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4807,Blackfathom Myrmidon,Humanoid,1,27.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4809,Twilight Acolyte,Humanoid,1,3.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4810,Twilight Reaver,Humanoid,1,11.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4811,Twilight Aquamancer,Humanoid,1,7.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4812,Twilight Loreseeker,Humanoid,1,9.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4813,Twilight Shadowmage,Humanoid,1,7.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4814,Twilight Elementalist,Humanoid,1,6.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4815,Murkshallow Snapclaw,Humanoid,1,7.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4818,Blindlight Murloc,Humanoid,1,10.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4819,Blindlight Muckdweller,Humanoid,1,5.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4820,Blindlight Oracle,Humanoid,1,5.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4821,Skittering Crustacean,Beast,1,11.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4822,Snapping Crustacean,Beast,1,18.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4823,Barbed Crustacean,Beast,1,3.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4824,Aku'mai Fisher,Beast,1,6.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4825,Aku'mai Snapjaw,Beast,1,7.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4827,Deep Pool Threshfin,Beast,1,8.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4829,Aku'mai,None,1,1.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4830,Old Serra'kis,Beast,1,1.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4831,Lady Sarevess,Humanoid,1,1.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4832,Twilight Lord Kelris,Humanoid,1,1.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,4887,Ghamoo-ra,Beast,1,1.0,,0,75,0,0,0,0
+48,Blackfathom Deeps,6243,Gelihast,Humanoid,1,1.0,,0,0,0,0,0,0
+48,Blackfathom Deeps,12902,Lorgus Jett,Humanoid,1,4.0,,0,0,0,0,0,0
+70,Uldaman,2748,Archaedas,Giant,1,1.0,,0,0,0,0,0,0
+70,Uldaman,4847,Shadowforge Relic Hunter,Humanoid,1,5.0,,0,0,0,0,0,0
+70,Uldaman,4848,Shadowforge Darkcaster,Humanoid,1,2.0,,0,0,0,0,80,0
+70,Uldaman,4849,Shadowforge Archaeologist,Humanoid,1,2.0,,0,0,0,0,0,0
+70,Uldaman,4850,Stonevault Cave Lurker,Humanoid,1,14.0,,0,0,0,0,0,0
+70,Uldaman,4851,Stonevault Rockchewer,Humanoid,1,19.0,,0,0,0,0,0,0
+70,Uldaman,4852,Stonevault Oracle,Humanoid,1,23.0,,0,0,0,0,0,0
+70,Uldaman,4853,Stonevault Geomancer,Humanoid,1,9.0,,0,0,0,0,0,0
+70,Uldaman,4854,Grimlok,Humanoid,1,1.0,,0,0,0,0,0,0
+70,Uldaman,4855,Stonevault Brawler,Humanoid,1,17.0,,0,0,0,0,0,0
+70,Uldaman,4857,Stone Keeper,Elemental,1,4.0,,0,0,0,0,0,0
+70,Uldaman,4860,Stone Steward,Elemental,1,11.0,,0,0,0,0,0,0
+70,Uldaman,4861,Shrike Bat,Beast,1,8.0,,0,0,0,0,0,0
+70,Uldaman,4863,Jadespine Basilisk,Beast,1,4.0,,0,0,0,0,0,0
+70,Uldaman,6910,Revelosh,Humanoid,1,1.0,,0,0,0,0,0,0
+70,Uldaman,7011,Earthen Rocksmasher,Humanoid,0,28.0,,0,0,0,0,0,0
+70,Uldaman,7012,Earthen Sculptor,Humanoid,0,10.0,,0,0,0,0,0,0
+70,Uldaman,7022,Venomlash Scorpid,Beast,1,4.0,,0,0,0,0,0,0
+70,Uldaman,7023,Obsidian Sentinel,Mechanical,1,1.0,,0,0,0,0,0,0
+70,Uldaman,7030,Shadowforge Geologist,Humanoid,1,3.0,,0,0,0,0,0,0
+70,Uldaman,7076,Earthen Guardian,Humanoid,0,6.0,,0,0,0,0,0,0
+70,Uldaman,7077,Earthen Hallshaper,Humanoid,0,12.0,,0,0,0,0,0,0
+70,Uldaman,7078,Cleft Scorpid,Beast,0,30.0,,0,0,0,0,0,0
+70,Uldaman,7175,Stonevault Ambusher,Humanoid,0,8.0,,0,0,0,0,0,0
+70,Uldaman,7206,Ancient Stone Keeper,Elemental,1,1.0,,0,0,0,0,0,0
+70,Uldaman,7290,Shadowforge Sharpshooter,Humanoid,1,2.0,,0,0,0,0,0,0
+70,Uldaman,7291,Galgann Firehammer,Humanoid,1,1.0,,0,0,0,0,50,0
+70,Uldaman,7309,Earthen Custodian,Humanoid,0,32.0,,0,0,0,0,0,0
+70,Uldaman,7320,Stonevault Mauler,Humanoid,1,9.0,,0,0,0,0,0,0
+70,Uldaman,7321,Stonevault Flameweaver,Humanoid,1,6.0,,0,0,0,0,0,0
+70,Uldaman,7396,Earthen Stonebreaker,Humanoid,0,24.0,,0,0,0,0,0,0
+70,Uldaman,7397,Earthen Stonecarver,Humanoid,0,7.0,,0,0,0,0,0,0
+70,Uldaman,7405,Deadly Cleft Scorpid,Beast,0,10.0,,0,0,0,0,0,0
+70,Uldaman,10120,Vault Warder,Elemental,1,4.0,,0,0,0,0,0,0
+90,Gnomeregan,6206,Caverndeep Burrower,Humanoid,1,32.17,,0,0,0,0,0,0
+90,Gnomeregan,6207,Caverndeep Ambusher,Humanoid,0,5.0,,0,0,0,0,0,0
+90,Gnomeregan,6211,Caverndeep Reaver,Humanoid,1,17.67,,0,0,0,0,0,0
+90,Gnomeregan,6212,Dark Iron Agent,Humanoid,1,34.0,,0,0,0,0,0,0
+90,Gnomeregan,6218,Irradiated Slime,None,1,6.33,,0,0,0,0,0,0
+90,Gnomeregan,6219,Corrosive Lurker,None,1,6.33,,0,0,0,0,0,0
+90,Gnomeregan,6220,Irradiated Horror,Elemental,1,6.33,Frost,0,29,145,0,29,29
+90,Gnomeregan,6222,Leprous Technician,Humanoid,0,24.0,,0,0,0,0,0,0
+90,Gnomeregan,6223,Leprous Defender,Humanoid,1,9.0,,0,0,0,0,0,0
+90,Gnomeregan,6224,Leprous Machinesmith,Humanoid,0,26.0,,0,0,0,0,0,0
+90,Gnomeregan,6225,Mechano-Tank,Mechanical,1,7.0,,0,0,0,0,0,0
+90,Gnomeregan,6226,Mechano-Flamewalker,Mechanical,1,8.0,,0,15,0,0,0,0
+90,Gnomeregan,6227,Mechano-Frostwalker,Mechanical,1,8.0,,0,0,0,75,0,0
+90,Gnomeregan,6228,Dark Iron Ambassador,Humanoid,2,1.0,,0,0,0,0,0,0
+90,Gnomeregan,6229,Crowd Pummeler 9-60,Mechanical,1,1.0,,0,0,0,0,0,0
+90,Gnomeregan,6230,Peacekeeper Security Suit,Mechanical,1,4.0,,0,0,0,0,0,0
+90,Gnomeregan,6232,Arcane Nullifier X-21,Mechanical,1,12.0,,0,0,0,0,0,0
+90,Gnomeregan,6233,Mechanized Sentry,Mechanical,1,30.0,,0,0,0,0,0,0
+90,Gnomeregan,6234,Mechanized Guardian,Mechanical,1,12.0,,0,0,0,0,0,0
+90,Gnomeregan,6235,Electrocutioner 6000,Mechanical,1,1.0,,0,0,0,0,0,0
+90,Gnomeregan,6329,Irradiated Pillager,Humanoid,1,34.17,,0,0,0,0,0,0
+90,Gnomeregan,6391,Holdout Warrior,Humanoid,1,8.5,,0,0,0,0,0,0
+90,Gnomeregan,6392,Holdout Medic,Humanoid,1,3.5,,0,0,0,0,0,0
+90,Gnomeregan,6407,Holdout Technician,Humanoid,1,2.0,,0,0,0,0,0,0
+90,Gnomeregan,7079,Viscous Fallout,Elemental,1,1.0,Frost,0,0,0,0,0,0
+90,Gnomeregan,7603,Leprous Assistant,Humanoid,0,92.0,,0,0,0,0,0,0
+90,Gnomeregan,7800,Mekgineer Thermaplugg,Mechanical,1,1.0,,0,0,0,0,0,0
+90,Gnomeregan,7849,Mobile Alert System,Mechanical,0,5.0,,0,0,0,0,0,0
+90,Gnomeregan,7897,Alarm-a-bomb 2600,Mechanical,0,1.0,,0,0,0,0,0,0
+109,Sunken Temple,5226,Murk Worm,Beast,1,17.5,,0,0,0,0,0,0
+109,Sunken Temple,5228,Saturated Ooze,None,1,10.0,,0,0,0,0,0,0
+109,Sunken Temple,5256,Atal'ai Warrior,Humanoid,1,14.13,,0,0,0,0,0,0
+109,Sunken Temple,5259,Atal'ai Witch Doctor,Humanoid,1,27.13,,0,0,0,0,0,0
+109,Sunken Temple,5267,Unliving Atal'ai,Undead,1,16.47,,0,0,0,0,0,0
+109,Sunken Temple,5270,Atal'ai Corpse Eater,Undead,1,11.13,,0,0,0,0,0,0
+109,Sunken Temple,5271,Atal'ai Deathwalker,Undead,1,14.0,,0,0,0,0,0,0
+109,Sunken Temple,5273,Atal'ai High Priest,Humanoid,1,3.0,,0,0,0,0,0,0
+109,Sunken Temple,5277,Nightmare Scalebane,Dragonkin,1,19.0,,0,0,200,0,0,0
+109,Sunken Temple,5280,Nightmare Wyrmkin,Dragonkin,1,19.0,,0,0,200,0,0,0
+109,Sunken Temple,5283,Nightmare Wanderer,Dragonkin,1,19.0,,0,0,200,0,0,0
+109,Sunken Temple,5291,Hakkari Frostwing,Beast,1,3.0,,0,0,0,150,0,0
+109,Sunken Temple,5708,Spawn of Hakkar,Beast,1,1.0,,0,0,0,0,0,0
+109,Sunken Temple,5709,Shade of Eranikus,Dragonkin,1,1.0,Nature,0,0,0,0,0,0
+109,Sunken Temple,5710,Jammal'an the Prophet,Humanoid,1,1.0,,0,0,0,0,0,0
+109,Sunken Temple,5711,Ogom the Wretched,Undead,1,1.0,,0,0,0,0,0,0
+109,Sunken Temple,5712,Zolo,Undead,1,1.0,,0,0,0,0,0,0
+109,Sunken Temple,5713,Gasher,Undead,1,1.0,,0,0,0,0,0,0
+109,Sunken Temple,5714,Loro,Undead,1,1.0,,0,0,0,0,0,0
+109,Sunken Temple,5715,Hukku,Undead,1,1.0,,0,0,0,0,0,0
+109,Sunken Temple,5716,Zul'Lor,Undead,1,1.0,,0,0,0,0,0,0
+109,Sunken Temple,5717,Mijan,Undead,1,1.0,,0,0,0,0,0,0
+109,Sunken Temple,5719,Morphaz,Dragonkin,1,1.0,Nature,0,0,0,0,0,0
+109,Sunken Temple,5722,Hazzas,Dragonkin,1,1.0,Nature,0,0,0,0,0,0
+109,Sunken Temple,8257,Oozeling,None,0,5.0,,0,0,0,0,0,100
+109,Sunken Temple,8311,Slime Maggot,Beast,0,75.0,,0,0,0,0,0,0
+109,Sunken Temple,8318,Atal'ai Slave,Demon,0,32.13,,0,0,0,0,0,0
+109,Sunken Temple,8319,Nightmare Whelp,Dragonkin,0,15.0,,0,0,200,0,147,0
+109,Sunken Temple,8336,Hakkari Sapper,Beast,1,3.0,,0,0,0,0,0,0
+109,Sunken Temple,8384,Deep Lurker,Elemental,1,22.5,,0,0,0,0,0,0
+129,Razorfen Downs,7327,Withered Warrior,Undead,1,5.0,,0,0,0,0,0,0
+129,Razorfen Downs,7328,Withered Reaver,Undead,1,11.0,,0,0,0,0,0,0
+129,Razorfen Downs,7329,Withered Quilguard,Undead,1,18.0,,0,0,0,0,0,0
+129,Razorfen Downs,7332,Withered Spearhide,Undead,1,7.0,,0,0,0,0,0,0
+129,Razorfen Downs,7333,Withered Battle Boar,Undead,0,8.0,,0,0,0,0,0,0
+129,Razorfen Downs,7334,Battle Boar Horror,Undead,0,2.0,,0,0,0,0,0,0
+129,Razorfen Downs,7335,Death's Head Geomancer,Humanoid,1,5.0,,0,0,0,0,0,0
+129,Razorfen Downs,7337,Death's Head Necromancer,Humanoid,1,10.0,,0,0,0,0,0,0
+129,Razorfen Downs,7341,Skeletal Frostweaver,Undead,1,6.0,,0,0,0,190,0,0
+129,Razorfen Downs,7342,Skeletal Summoner,Undead,1,6.0,,0,0,0,0,0,0
+129,Razorfen Downs,7343,Splinterbone Skeleton,Undead,0,28.0,,0,0,0,0,0,0
+129,Razorfen Downs,7344,Splinterbone Warrior,Undead,0,19.0,,0,0,0,0,0,0
+129,Razorfen Downs,7345,Splinterbone Captain,Undead,1,2.0,,0,0,0,0,0,0
+129,Razorfen Downs,7346,Splinterbone Centurion,Undead,0,30.0,,0,0,0,0,0,0
+129,Razorfen Downs,7347,Boneflayer Ghoul,Undead,1,17.0,,0,0,0,0,0,0
+129,Razorfen Downs,7348,Thorn Eater Ghoul,Undead,1,11.0,,0,0,0,0,0,0
+129,Razorfen Downs,7352,Frozen Soul,Undead,1,8.0,,0,0,0,0,0,0
+129,Razorfen Downs,7353,Freezing Spirit,Undead,1,7.0,,0,0,0,0,0,0
+129,Razorfen Downs,7354,Ragglesnout,Humanoid,1,1.0,,0,0,0,0,0,0
+129,Razorfen Downs,7357,Mordresh Fire Eye,Undead,1,1.0,,0,0,0,0,0,0
+129,Razorfen Downs,7358,Amnennar the Coldbringer,Undead,1,1.0,,0,0,0,0,0,0
+129,Razorfen Downs,8567,Glutton,Undead,1,1.0,,0,0,0,0,0,0
+129,Razorfen Downs,14686,Lady Falther'ess,Undead,1,1.0,,0,0,0,0,0,0
+189,Scarlet Monastery,3974,Houndmaster Loksey,Humanoid,1,1.0,,0,0,0,0,0,0
+189,Scarlet Monastery,3975,Herod,Humanoid,1,1.0,,0,0,0,0,0,0
+189,Scarlet Monastery,3976,Scarlet Commander Mograine,Humanoid,1,1.0,,0,0,0,0,0,0
+189,Scarlet Monastery,3977,High Inquisitor Whitemane,Humanoid,1,1.0,,0,0,0,0,0,0
+189,Scarlet Monastery,3983,Interrogator Vishas,Humanoid,1,1.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4283,Scarlet Sentry,Humanoid,1,2.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4286,Scarlet Soldier,Humanoid,1,17.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4287,Scarlet Gallant,Humanoid,1,21.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4288,Scarlet Beastmaster,Humanoid,1,4.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4289,Scarlet Evoker,Humanoid,1,4.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4290,Scarlet Guardsman,Humanoid,1,7.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4291,Scarlet Diviner,Humanoid,1,16.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4292,Scarlet Protector,Humanoid,1,11.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4293,Scarlet Scryer,Humanoid,1,4.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4294,Scarlet Sorcerer,Humanoid,1,8.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4295,Scarlet Myrmidon,Humanoid,1,27.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4296,Scarlet Adept,Humanoid,1,4.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4297,Scarlet Conjuror,Humanoid,1,1.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4298,Scarlet Defender,Humanoid,1,23.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4299,Scarlet Chaplain,Humanoid,1,13.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4300,Scarlet Wizard,Humanoid,1,11.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4301,Scarlet Centurion,Humanoid,1,22.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4302,Scarlet Champion,Humanoid,1,9.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4303,Scarlet Abbot,Humanoid,1,5.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4304,Scarlet Tracking Hound,Beast,1,7.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4306,Scarlet Torturer,Humanoid,1,12.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4308,Unfettered Spirit,Undead,0,43.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4540,Scarlet Monk,Humanoid,1,26.0,,0,0,0,0,0,0
+189,Scarlet Monastery,4543,Bloodmage Thalnos,Undead,1,1.0,,0,0,0,0,0,0
+189,Scarlet Monastery,6426,Anguished Dead,Undead,1,13.0,,0,0,0,0,0,0
+189,Scarlet Monastery,6427,Haunting Phantasm,Undead,1,6.0,,0,0,0,0,0,0
+189,Scarlet Monastery,6487,Arcanist Doan,Humanoid,1,1.0,,0,0,0,0,0,0
+189,Scarlet Monastery,6488,Fallen Champion,Undead,2,2.0,Shadow,0,0,0,0,0,0
+189,Scarlet Monastery,6489,Ironspine,Undead,2,2.0,,0,0,0,0,0,0
+189,Scarlet Monastery,6490,Azshir the Sleepless,Undead,2,2.0,,0,0,0,0,0,0
+189,Scarlet Monastery,6547,Suffering Victim,Humanoid,0,2.0,,0,0,0,0,0,0
+209,Zul'Farrak,5648,Sandfury Shadowcaster,Humanoid,1,19.67,,0,0,0,0,0,0
+209,Zul'Farrak,5649,Sandfury Blood Drinker,Humanoid,1,46.5,,0,0,0,0,0,0
+209,Zul'Farrak,5650,Sandfury Witch Doctor,Humanoid,1,47.0,,0,0,0,0,0,0
+209,Zul'Farrak,7246,Sandfury Shadowhunter,Humanoid,1,41.33,,0,0,0,0,0,0
+209,Zul'Farrak,7247,Sandfury Soul Eater,Humanoid,1,3.5,,0,0,0,0,0,0
+209,Zul'Farrak,7267,Chief Ukorz Sandscalp,Humanoid,1,1.0,,0,0,0,0,0,0
+209,Zul'Farrak,7268,Sandfury Guardian,Beast,1,4.0,,0,0,0,0,0,0
+209,Zul'Farrak,7269,Scarab,Beast,0,70.0,,0,0,0,0,0,0
+209,Zul'Farrak,7271,Witch Doctor Zum'rah,Humanoid,1,1.0,,0,0,0,0,0,0
+209,Zul'Farrak,7272,Theka the Martyr,Undead,1,1.0,,0,0,0,0,0,0
+209,Zul'Farrak,7274,Sandfury Executioner,Humanoid,1,1.0,,0,0,0,0,0,0
+209,Zul'Farrak,7605,Raven,Humanoid,1,1.0,,0,0,0,0,0,0
+209,Zul'Farrak,7606,Oro Eyegouge,Humanoid,1,1.0,,0,0,0,0,0,0
+209,Zul'Farrak,7608,Murta Grimgut,Humanoid,1,1.0,,0,0,0,0,0,0
+209,Zul'Farrak,7795,Hydromancer Velratha,Humanoid,1,1.0,,0,0,0,0,0,0
+209,Zul'Farrak,7797,Ruuzlu,Humanoid,1,1.0,,0,0,0,0,0,0
+209,Zul'Farrak,8095,Sul'lithuz Sandcrawler,Beast,1,22.0,,0,0,0,0,0,0
+209,Zul'Farrak,8120,Sul'lithuz Abomination,None,1,2.0,,0,0,0,0,0,0
+209,Zul'Farrak,8127,Antu'sul,Humanoid,1,1.0,,0,0,0,0,0,0
+209,Zul'Farrak,8130,Sul'lithuz Hatchling,None,1,3.0,,0,0,0,0,0,0
+209,Zul'Farrak,10080,Sandarr Dunereaver,Humanoid,2,2.0,,0,0,0,0,0,0
+209,Zul'Farrak,10081,Dustwraith,Humanoid,2,4.0,,0,0,0,0,0,0
+209,Zul'Farrak,10082,Zerillis,Humanoid,2,1.0,,0,0,0,0,0,0
+229,Blackrock Spire,9045,Scarshield Acolyte,Humanoid,1,14.0,,0,0,0,0,0,0
+229,Blackrock Spire,9096,Rage Talon Dragonspawn,Dragonkin,1,21.0,,0,150,0,0,0,0
+229,Blackrock Spire,9097,Scarshield Legionnaire,Humanoid,1,48.0,,0,0,0,0,0,0
+229,Blackrock Spire,9098,Scarshield Spellbinder,Humanoid,1,19.0,,0,0,0,0,0,0
+229,Blackrock Spire,9196,Highlord Omokk,Humanoid,1,1.0,,0,0,0,0,0,0
+229,Blackrock Spire,9197,Spirestone Battle Mage,Humanoid,1,3.0,,0,0,0,0,0,0
+229,Blackrock Spire,9198,Spirestone Mystic,Humanoid,1,3.0,,0,0,0,0,0,0
+229,Blackrock Spire,9199,Spirestone Enforcer,Humanoid,1,3.0,,0,0,0,0,0,0
+229,Blackrock Spire,9200,Spirestone Reaver,Humanoid,1,6.0,,0,0,0,0,0,0
+229,Blackrock Spire,9201,Spirestone Ogre Magus,Humanoid,1,6.0,,0,0,0,0,0,0
+229,Blackrock Spire,9216,Spirestone Warlord,Humanoid,1,6.0,,0,0,0,0,0,0
+229,Blackrock Spire,9217,Spirestone Lord Magus,Humanoid,2,1.0,,0,0,0,0,0,0
+229,Blackrock Spire,9218,Spirestone Battle Lord,Humanoid,2,1.0,,0,0,0,0,0,0
+229,Blackrock Spire,9219,Spirestone Butcher,Humanoid,2,1.0,,0,0,0,0,0,0
+229,Blackrock Spire,9236,Shadow Hunter Vosh'gajin,Humanoid,1,1.0,,0,0,0,0,0,0
+229,Blackrock Spire,9237,War Master Voone,Humanoid,1,1.0,,0,0,0,0,0,0
+229,Blackrock Spire,9239,Smolderthorn Mystic,Humanoid,1,8.0,,0,0,0,0,0,0
+229,Blackrock Spire,9240,Smolderthorn Shadow Priest,Humanoid,1,19.0,,0,0,0,0,0,0
+229,Blackrock Spire,9241,Smolderthorn Headhunter,Humanoid,1,10.0,,0,0,0,0,0,0
+229,Blackrock Spire,9257,Scarshield Warlock,Humanoid,1,9.0,,0,0,0,0,0,0
+229,Blackrock Spire,9258,Scarshield Raider,Humanoid,1,6.0,,0,0,0,0,0,0
+229,Blackrock Spire,9259,Firebrand Grunt,Humanoid,1,19.0,,0,0,0,0,0,0
+229,Blackrock Spire,9260,Firebrand Legionnaire,Humanoid,1,3.0,,0,0,0,0,0,0
+229,Blackrock Spire,9261,Firebrand Darkweaver,Humanoid,1,14.0,,0,0,0,0,0,0
+229,Blackrock Spire,9262,Firebrand Invoker,Humanoid,1,12.0,,0,0,0,0,0,0
+229,Blackrock Spire,9263,Firebrand Dreadweaver,Humanoid,1,3.0,,0,0,0,0,0,0
+229,Blackrock Spire,9264,Firebrand Pyromancer,Humanoid,1,3.0,,0,0,0,0,0,0
+229,Blackrock Spire,9265,Smolderthorn Shadow Hunter,Humanoid,1,6.0,,0,0,0,0,0,0
+229,Blackrock Spire,9266,Smolderthorn Witch Doctor,Humanoid,1,8.0,,0,0,0,0,0,0
+229,Blackrock Spire,9267,Smolderthorn Axe Thrower,Humanoid,1,9.0,,0,0,0,0,0,0
+229,Blackrock Spire,9268,Smolderthorn Berserker,Humanoid,1,8.0,,0,0,0,0,0,0
+229,Blackrock Spire,9269,Smolderthorn Seer,Humanoid,1,10.0,,0,0,0,0,0,0
+229,Blackrock Spire,9416,Scarshield Worg,Beast,0,12.0,,0,0,0,0,0,0
+229,Blackrock Spire,9568,Overlord Wyrmthalak,Dragonkin,1,1.0,,0,0,0,0,0,0
+229,Blackrock Spire,9583,Bloodaxe Veteran,Humanoid,1,13.0,,0,0,0,0,0,0
+229,Blackrock Spire,9596,Bannok Grimaxe,Humanoid,2,2.0,,0,0,0,0,0,0
+229,Blackrock Spire,9692,Bloodaxe Raider,Humanoid,1,7.0,,0,0,0,0,0,0
+229,Blackrock Spire,9693,Bloodaxe Evoker,Humanoid,1,7.0,,0,0,0,0,0,0
+229,Blackrock Spire,9696,Bloodaxe Worg,Beast,0,14.0,,0,0,0,0,0,0
+229,Blackrock Spire,9701,Spire Scorpid,Beast,0,6.0,,0,0,0,0,0,0
+229,Blackrock Spire,9716,Bloodaxe Warmonger,Humanoid,1,16.0,,0,0,0,0,0,0
+229,Blackrock Spire,9717,Bloodaxe Summoner,Humanoid,1,8.0,,0,0,0,0,0,0
+229,Blackrock Spire,9718,Ghok Bashguud,Humanoid,2,2.0,,0,0,0,0,0,0
+229,Blackrock Spire,9736,Quartermaster Zigris,Humanoid,2,1.0,,0,0,0,0,0,0
+229,Blackrock Spire,9816,Pyroguard Emberseer,Elemental,3,1.0,Fire,0,0,0,0,0,0
+229,Blackrock Spire,9817,Blackhand Dreadweaver,Humanoid,1,20.0,,0,0,0,0,0,0
+229,Blackrock Spire,9818,Blackhand Summoner,Humanoid,1,18.0,,0,0,0,0,0,0
+229,Blackrock Spire,9819,Blackhand Veteran,Humanoid,1,28.0,,0,0,0,0,0,0
+229,Blackrock Spire,10083,Rage Talon Flamescale,Dragonkin,1,10.0,,0,150,0,0,0,0
+229,Blackrock Spire,10177,Spire Scarab,Beast,0,14.0,,0,0,0,0,0,0
+229,Blackrock Spire,10220,Halycon,Beast,1,1.0,,0,0,0,0,0,0
+229,Blackrock Spire,10221,Bloodaxe Worg Pup,Beast,0,10.0,,0,0,0,0,0,0
+229,Blackrock Spire,10316,Blackhand Incarcerator,Humanoid,0,7.0,,0,0,0,0,0,0
+229,Blackrock Spire,10317,Blackhand Elite,Humanoid,1,14.0,,0,0,0,0,0,0
+229,Blackrock Spire,10318,Blackhand Assassin,Humanoid,1,9.0,,0,0,0,0,0,0
+229,Blackrock Spire,10319,Blackhand Iron Guard,Humanoid,1,18.0,,0,0,0,0,0,0
+229,Blackrock Spire,10363,General Drakkisath,Dragonkin,3,1.0,,0,0,0,0,0,0
+229,Blackrock Spire,10366,Rage Talon Dragon Guard,Dragonkin,1,8.0,,0,150,0,0,0,0
+229,Blackrock Spire,10371,Rage Talon Captain,Dragonkin,1,5.0,,0,150,0,0,0,0
+229,Blackrock Spire,10372,Rage Talon Fire Tongue,Dragonkin,1,8.0,,0,150,0,0,0,0
+229,Blackrock Spire,10374,Spire Spider,Beast,1,7.0,,0,0,0,0,0,0
+229,Blackrock Spire,10375,Spire Spiderling,Beast,0,12.0,,0,0,0,0,0,0
+229,Blackrock Spire,10376,Crystal Fang,Beast,2,1.0,,0,0,0,0,0,0
+229,Blackrock Spire,10430,The Beast,Beast,3,1.0,,0,0,0,0,0,0
+229,Blackrock Spire,10509,Jed Runewatcher,Humanoid,2,1.0,,0,0,0,0,0,0
+229,Blackrock Spire,10596,Mother Smolderweb,Beast,1,1.0,,0,0,0,0,0,0
+229,Blackrock Spire,10762,Blackhand Thug,Humanoid,1,2.0,,0,0,0,0,0,0
+229,Blackrock Spire,10814,Chromatic Elite Guard,Dragonkin,1,2.0,,0,220,220,220,220,220
+229,Blackrock Spire,10899,Goraluk Anvilcrack,Humanoid,1,1.0,,0,0,0,0,0,0
+230,Blackrock Depths,8889,Anvilrage Overseer,Humanoid,1,4.0,,0,0,0,0,0,0
+230,Blackrock Depths,8890,Anvilrage Warden,Humanoid,1,35.0,,0,0,0,0,0,0
+230,Blackrock Depths,8891,Anvilrage Guardsman,Humanoid,1,57.0,,0,100,0,0,20,0
+230,Blackrock Depths,8892,Anvilrage Footman,Humanoid,1,55.0,,0,100,0,0,20,0
+230,Blackrock Depths,8893,Anvilrage Soldier,Humanoid,1,38.0,,0,100,0,0,20,0
+230,Blackrock Depths,8894,Anvilrage Medic,Humanoid,1,31.0,,0,100,0,0,20,0
+230,Blackrock Depths,8895,Anvilrage Officer,Humanoid,1,20.0,,0,0,0,0,0,0
+230,Blackrock Depths,8896,Shadowforge Peasant,Humanoid,0,42.0,,0,0,0,0,0,0
+230,Blackrock Depths,8897,Doomforge Craftsman,Humanoid,0,24.0,,0,0,0,0,0,0
+230,Blackrock Depths,8898,Anvilrage Marshal,Humanoid,1,12.0,,0,0,0,0,0,0
+230,Blackrock Depths,8899,Doomforge Dragoon,Humanoid,1,16.0,,0,0,0,0,0,0
+230,Blackrock Depths,8900,Doomforge Arcanasmith,Humanoid,0,29.0,,0,0,0,0,0,0
+230,Blackrock Depths,8901,Anvilrage Reservist,Humanoid,0,244.0,,0,100,0,0,20,0
+230,Blackrock Depths,8902,Shadowforge Citizen,Humanoid,0,16.0,,0,0,0,0,0,0
+230,Blackrock Depths,8903,Anvilrage Captain,Humanoid,1,2.0,,0,100,0,0,20,0
+230,Blackrock Depths,8904,Shadowforge Senator,Humanoid,0,40.0,,0,0,0,0,0,0
+230,Blackrock Depths,8905,Warbringer Construct,Elemental,1,12.0,,0,270,108,108,108,108
+230,Blackrock Depths,8906,Ragereaver Golem,Elemental,1,8.0,,0,110,110,110,110,110
+230,Blackrock Depths,8907,Wrath Hammer Construct,Elemental,1,8.0,,0,0,0,0,0,0
+230,Blackrock Depths,8908,Molten War Golem,Elemental,1,6.0,,0,280,0,-140,0,0
+230,Blackrock Depths,8909,Fireguard,Elemental,1,11.0,Fire,0,0,0,-52,0,0
+230,Blackrock Depths,8910,Blazing Fireguard,Elemental,1,19.0,Fire,0,0,0,0,0,0
+230,Blackrock Depths,8911,Fireguard Destroyer,Elemental,1,45.0,Fire,0,0,0,0,0,0
+230,Blackrock Depths,8912,Twilight's Hammer Torturer,Humanoid,1,24.0,,0,0,0,0,0,0
+230,Blackrock Depths,8913,Twilight Emissary,Humanoid,1,18.0,,0,0,0,0,0,0
+230,Blackrock Depths,8914,Twilight Bodyguard,Humanoid,1,5.0,,0,0,0,0,0,0
+230,Blackrock Depths,8915,Twilight's Hammer Ambassador,Humanoid,0,12.0,,0,0,0,0,0,0
+230,Blackrock Depths,8916,Arena Spectator,Humanoid,0,24.0,,0,0,0,0,0,0
+230,Blackrock Depths,8920,Weapon Technician,Humanoid,0,26.0,,0,0,0,0,0,0
+230,Blackrock Depths,8921,Bloodhound,Demon,0,96.0,,0,0,0,0,0,0
+230,Blackrock Depths,8922,Bloodhound Mastiff,Demon,0,6.0,,0,0,0,0,0,0
+230,Blackrock Depths,8982,Ironhand Guardian,Elemental,1,6.0,,0,0,0,0,0,0
+230,Blackrock Depths,8983,Golem Lord Argelmach,Humanoid,1,1.0,,0,0,174,0,0,0
+230,Blackrock Depths,9016,Bael'Gar,Giant,1,1.0,Fire,0,0,0,0,0,0
+230,Blackrock Depths,9017,Lord Incendius,Elemental,1,1.0,Fire,0,0,0,0,0,0
+230,Blackrock Depths,9018,High Interrogator Gerstahn,Humanoid,1,1.0,,0,0,0,0,0,0
+230,Blackrock Depths,9019,Emperor Dagran Thaurissan,Humanoid,1,1.0,,0,0,0,0,0,0
+230,Blackrock Depths,9025,Lord Roccor,Elemental,2,1.0,,0,153,153,0,0,0
+230,Blackrock Depths,9033,General Angerforge,Humanoid,1,1.0,,0,0,0,0,0,0
+230,Blackrock Depths,9041,Warder Stilgiss,Humanoid,2,1.0,,0,0,0,0,0,0
+230,Blackrock Depths,9042,Verek,Demon,2,1.0,,0,0,0,0,0,0
+230,Blackrock Depths,9056,Fineous Darkvire,Humanoid,1,1.0,,0,0,0,0,0,0
+230,Blackrock Depths,9156,Ambassador Flamelash,Humanoid,1,1.0,Fire,0,0,0,0,0,0
+230,Blackrock Depths,9319,Houndmaster Grebmar,Humanoid,1,1.0,,0,0,0,0,0,0
+230,Blackrock Depths,9677,Ograbisi,Humanoid,1,1.0,,0,0,0,0,0,0
+230,Blackrock Depths,9680,Crest Killer,Humanoid,1,1.0,,0,0,0,0,0,0
+230,Blackrock Depths,9681,Jaz,Humanoid,1,1.0,,0,0,0,0,0,0
+230,Blackrock Depths,9938,Magmus,Giant,1,1.0,Fire,0,0,0,0,0,0
+230,Blackrock Depths,9956,Shadowforge Flame Keeper,Humanoid,0,12.0,,0,0,0,0,0,0
+230,Blackrock Depths,10116,Slave,Humanoid,0,2.0,,0,0,0,0,0,0
+230,Blackrock Depths,10117,Tortured Slave,Undead,0,4.0,,0,0,0,0,0,0
+249,Onyxia's Lair,10184,Onyxia,Dragonkin,3,1.0,Fire,0,0,100,0,0,0
+249,Onyxia's Lair,12129,Onyxian Warder,Dragonkin,1,4.0,,0,250,0,0,0,0
+289,Scholomance,10469,Scholomance Adept,Humanoid,1,17.0,,0,0,0,0,0,0
+289,Scholomance,10470,Scholomance Neophyte,Humanoid,1,17.0,,0,0,0,0,0,0
+289,Scholomance,10471,Scholomance Acolyte,Humanoid,1,14.0,,0,0,0,0,0,0
+289,Scholomance,10472,Scholomance Occultist,Humanoid,1,5.0,,0,0,0,0,0,0
+289,Scholomance,10476,Scholomance Necrolyte,Humanoid,1,10.0,,0,0,0,0,0,0
+289,Scholomance,10477,Scholomance Necromancer,Humanoid,1,15.0,,0,0,0,0,0,0
+289,Scholomance,10478,Splintered Skeleton,Undead,1,5.0,,0,0,0,0,0,0
+289,Scholomance,10480,Unstable Corpse,Undead,0,21.0,,0,0,0,0,0,0
+289,Scholomance,10481,Reanimated Corpse,Undead,0,24.0,,0,0,0,0,0,0
+289,Scholomance,10485,Risen Aberration,Undead,0,46.0,Fire Nature Frost Shadow Arcane,0,0,0,0,0,0
+289,Scholomance,10486,Risen Warrior,Undead,1,2.0,,0,0,0,0,0,0
+289,Scholomance,10487,Risen Protector,Undead,1,4.0,,0,0,0,0,0,0
+289,Scholomance,10488,Risen Construct,Undead,1,12.0,,0,0,0,0,0,0
+289,Scholomance,10489,Risen Guard,Undead,1,12.0,,0,0,0,0,0,0
+289,Scholomance,10491,Risen Bonewarder,Undead,1,4.0,,0,0,0,0,0,0
+289,Scholomance,10495,Diseased Ghoul,Undead,1,29.0,,0,0,0,0,0,0
+289,Scholomance,10498,Spectral Tutor,Undead,1,7.0,,0,0,0,0,0,0
+289,Scholomance,10499,Spectral Researcher,Undead,1,7.0,,0,0,0,0,0,0
+289,Scholomance,10500,Spectral Teacher,Undead,1,3.0,,0,0,0,0,0,0
+289,Scholomance,10502,Lady Illucia Barov,Undead,1,1.0,,0,0,0,0,0,0
+289,Scholomance,10503,Jandice Barov,Undead,1,1.0,,0,0,0,0,0,0
+289,Scholomance,10504,Lord Alexei Barov,Undead,1,1.0,,0,0,0,0,0,0
+289,Scholomance,10507,The Ravenian,Undead,1,1.0,,0,0,0,0,0,0
+289,Scholomance,10508,Ras Frostwhisper,Undead,1,1.0,,0,0,0,186,0,0
+289,Scholomance,10678,Plagued Hatchling,Dragonkin,0,22.0,,0,0,0,0,0,165
+289,Scholomance,10901,Lorekeeper Polkelt,Undead,1,1.0,,0,0,0,0,0,0
+289,Scholomance,11257,Scholomance Handler,Humanoid,1,5.0,,0,0,0,0,0,0
+289,Scholomance,11551,Necrofiend,Undead,1,3.0,,0,0,0,0,0,0
+289,Scholomance,11582,Scholomance Dark Summoner,Humanoid,1,6.0,,0,0,0,0,0,0
+289,Scholomance,11622,Rattlegore,Undead,1,1.0,,0,0,0,0,0,0
+289,Scholomance,14695,Lord Blackwood,Undead,1,1.0,,0,0,0,0,0,0
+289,Scholomance,14861,Blood Steward of Kirtonos,Demon,1,1.0,,0,0,0,0,0,0
+329,Stratholme,10381,Ravaged Cadaver,Undead,1,30.0,,0,0,0,0,0,0
+329,Stratholme,10382,Mangled Cadaver,Undead,1,35.0,,0,0,0,0,0,0
+329,Stratholme,10384,Spectral Citizen,Undead,1,11.5,,0,168,168,168,168,168
+329,Stratholme,10385,Ghostly Citizen,Undead,1,10.5,,0,0,0,0,0,0
+329,Stratholme,10387,Vengeful Phantom,Undead,0,4.0,,0,0,0,0,0,0
+329,Stratholme,10390,Skeletal Guardian,Undead,0,53.0,,0,0,0,0,0,0
+329,Stratholme,10391,Skeletal Berserker,Undead,0,48.0,,0,0,0,0,0,0
+329,Stratholme,10393,Skul,Undead,2,2.0,,0,0,0,0,0,0
+329,Stratholme,10398,Thuzadin Shadowcaster,Humanoid,1,14.0,,0,0,0,0,177,0
+329,Stratholme,10399,Thuzadin Acolyte,Humanoid,0,16.0,,0,0,0,0,0,0
+329,Stratholme,10400,Thuzadin Necromancer,Humanoid,1,17.0,,0,0,0,0,0,0
+329,Stratholme,10405,Plague Ghoul,Undead,1,34.0,,0,0,0,0,0,0
+329,Stratholme,10406,Ghoul Ravener,Undead,1,17.0,,0,0,0,0,0,0
+329,Stratholme,10407,Fleshflayer Ghoul,Undead,1,10.0,,0,0,0,0,0,0
+329,Stratholme,10408,Rockwing Gargoyle,Undead,1,3.5,,0,0,0,0,0,0
+329,Stratholme,10409,Rockwing Screecher,Undead,1,3.5,,0,0,0,0,0,0
+329,Stratholme,10411,Eye of Naxxramas,Undead,0,3.0,,0,0,0,0,0,0
+329,Stratholme,10412,Crypt Crawler,Undead,1,7.0,,0,0,0,0,0,0
+329,Stratholme,10413,Crypt Beast,Undead,1,6.0,,0,0,0,0,0,0
+329,Stratholme,10414,Patchwork Horror,Undead,1,3.0,,0,0,0,0,0,0
+329,Stratholme,10415,Ash'ari Crystal,None,1,3.0,,0,0,0,0,0,0
+329,Stratholme,10416,Bile Spewer,Undead,1,4.0,,0,0,0,0,0,0
+329,Stratholme,10417,Venom Belcher,Undead,1,9.0,,0,0,0,0,0,0
+329,Stratholme,10418,Crimson Guardsman,Humanoid,1,17.5,,0,0,0,0,0,0
+329,Stratholme,10419,Crimson Conjuror,Humanoid,1,15.5,,0,0,0,0,0,0
+329,Stratholme,10420,Crimson Initiate,Humanoid,1,8.0,,0,0,0,0,0,0
+329,Stratholme,10421,Crimson Defender,Humanoid,1,7.5,,0,0,0,0,0,0
+329,Stratholme,10422,Crimson Sorcerer,Humanoid,1,8.0,,0,0,0,0,0,0
+329,Stratholme,10423,Crimson Priest,Humanoid,1,3.5,,0,0,0,0,0,0
+329,Stratholme,10424,Crimson Gallant,Humanoid,1,13.5,,0,0,0,0,0,0
+329,Stratholme,10425,Crimson Battle Mage,Humanoid,1,6.5,,0,0,0,0,0,0
+329,Stratholme,10426,Crimson Inquisitor,Humanoid,1,5.0,,0,0,0,0,0,0
+329,Stratholme,10435,Magistrate Barthilas,Undead,1,1.0,,0,0,0,0,0,0
+329,Stratholme,10436,Baroness Anastari,Undead,1,1.0,,0,0,0,0,0,0
+329,Stratholme,10437,Nerub'enkan,Undead,1,1.0,,0,0,0,0,0,0
+329,Stratholme,10438,Maleki the Pallid,Humanoid,1,1.0,,0,0,0,0,0,0
+329,Stratholme,10440,Baron Rivendare,Undead,1,1.0,,0,0,0,0,0,0
+329,Stratholme,10463,Shrieking Banshee,Undead,1,9.0,,0,0,0,0,0,0
+329,Stratholme,10464,Wailing Banshee,Undead,1,6.0,,0,0,0,0,0,0
+329,Stratholme,10516,The Unforgiven,Undead,1,1.0,,0,171,171,171,171,171
+329,Stratholme,10558,Hearthsinger Forresten,Undead,2,4.0,,0,171,171,171,171,171
+329,Stratholme,10809,Stonespine,Undead,2,1.0,,0,0,0,0,0,0
+329,Stratholme,10811,Archivist Galford,Humanoid,1,1.0,,0,0,0,0,0,0
+329,Stratholme,10812,Grand Crusader Dathrohan,Humanoid,1,1.0,,0,0,0,0,0,0
+329,Stratholme,10997,Cannon Master Willey,Humanoid,1,1.0,,0,0,0,0,0,0
+329,Stratholme,11032,Malor the Zealous,Humanoid,1,1.0,,0,0,0,0,0,0
+329,Stratholme,11043,Crimson Monk,Humanoid,1,6.0,,0,0,0,0,0,0
+329,Stratholme,11082,Stratholme Courier,Undead,1,1.0,,0,0,0,0,0,0
+329,Stratholme,14684,Balzaphon,Undead,1,1.0,,0,0,0,0,0,0
+349,Maraudon,11784,Theradrim Guardian,Elemental,1,7.0,Nature,0,0,0,0,0,0
+349,Maraudon,11789,Deep Borer,Beast,0,98.0,,0,0,0,0,0,0
+349,Maraudon,11790,Putridus Satyr,Demon,1,16.0,,0,0,0,0,0,0
+349,Maraudon,11791,Putridus Trickster,Demon,1,22.0,,0,0,0,0,0,0
+349,Maraudon,11792,Putridus Shadowstalker,Demon,1,7.0,,0,0,0,0,0,0
+349,Maraudon,11793,Celebrian Dryad,Humanoid,1,6.0,,0,0,69,0,0,0
+349,Maraudon,11794,Sister of Celebrian,Humanoid,1,12.0,,0,0,69,0,0,0
+349,Maraudon,12201,Princess Theradras,Elemental,1,1.0,Nature,0,0,0,0,0,0
+349,Maraudon,12203,Landslide,Giant,1,1.0,,0,0,0,0,0,0
+349,Maraudon,12206,Primordial Behemoth,Giant,1,16.0,,0,0,0,0,0,0
+349,Maraudon,12207,Thessala Hydra,None,1,11.0,,0,0,0,0,0,0
+349,Maraudon,12216,Poison Sprite,Demon,0,34.0,,0,0,0,0,0,0
+349,Maraudon,12217,Corruptor,Demon,0,27.0,,0,0,0,0,0,0
+349,Maraudon,12218,Vile Larva,Beast,0,56.0,,0,0,0,0,0,0
+349,Maraudon,12219,Barbed Lasher,None,1,17.0,,0,0,0,0,0,0
+349,Maraudon,12220,Constrictor Vine,None,1,54.0,,0,0,0,0,0,0
+349,Maraudon,12221,Noxious Slime,None,1,27.0,,0,0,0,0,0,0
+349,Maraudon,12222,Creeping Sludge,None,1,24.0,,0,0,0,0,0,0
+349,Maraudon,12223,Cavern Lurker,Elemental,1,7.0,,0,0,0,0,0,0
+349,Maraudon,12224,Cavern Shambler,Elemental,1,6.0,,0,0,0,0,0,0
+349,Maraudon,12225,Celebras the Cursed,Humanoid,1,1.0,,0,0,0,0,0,0
+349,Maraudon,12236,Lord Vyletongue,Demon,1,1.0,,0,0,0,0,0,188
+349,Maraudon,12237,Meshlok the Harvester,Elemental,2,1.0,Nature,0,0,0,0,0,0
+349,Maraudon,12242,Spirit of Maraudos,Undead,1,1.0,,0,0,0,0,0,0
+349,Maraudon,12243,Spirit of Veng,Undead,1,1.0,,0,0,0,0,0,0
+349,Maraudon,12258,Razorlash,None,1,1.0,,0,0,0,0,0,0
+349,Maraudon,13141,Deeprot Stomper,Elemental,1,12.0,,0,0,0,0,0,0
+349,Maraudon,13142,Deeprot Tangler,Elemental,1,10.0,,0,0,0,0,0,0
+349,Maraudon,13282,Noxxion,Elemental,1,1.0,,0,0,144,144,0,0
+349,Maraudon,13323,Subterranean Diemetradon,Beast,1,31.0,,0,0,0,0,0,0
+349,Maraudon,13596,Rotgrip,Beast,1,1.0,,0,0,0,0,0,0
+349,Maraudon,13599,Stolid Snapjaw,Beast,0,26.0,,0,0,0,0,0,0
+349,Maraudon,13601,Tinkerer Gizlock,Humanoid,1,1.0,,0,0,0,0,0,0
+349,Maraudon,13743,Corrupt Force of Nature,Elemental,0,3.0,,0,0,0,0,0,0
+389,Ragefire Chasm,11318,Ragefire Trogg,Humanoid,1,29.0,,0,0,0,0,0,0
+389,Ragefire Chasm,11319,Ragefire Shaman,Humanoid,1,14.0,,0,0,0,0,0,0
+389,Ragefire Chasm,11320,Earthborer,Beast,1,11.0,,0,0,0,0,0,0
+389,Ragefire Chasm,11321,Molten Elemental,Elemental,1,13.0,Nature,0,22,22,0,0,0
+389,Ragefire Chasm,11322,Searing Blade Cultist,Humanoid,1,29.0,,0,0,0,0,0,0
+389,Ragefire Chasm,11323,Searing Blade Enforcer,Humanoid,1,22.0,,0,0,0,0,0,0
+389,Ragefire Chasm,11324,Searing Blade Warlock,Humanoid,1,10.0,,0,0,0,0,0,0
+389,Ragefire Chasm,11517,Oggleflint,Humanoid,1,1.0,,0,0,0,0,0,0
+389,Ragefire Chasm,11518,Jergosh the Invoker,Humanoid,1,1.0,,0,0,0,0,0,0
+389,Ragefire Chasm,11519,Bazzalan,Humanoid,1,1.0,,0,0,0,0,0,0
+389,Ragefire Chasm,11520,Taragaman the Hungerer,Humanoid,1,1.0,,0,0,0,0,0,0
+429,Dire Maul,11446,Gordok Spirit,Undead,1,13.0,,0,0,0,0,0,0
+429,Dire Maul,11451,Wildspawn Satyr,Demon,1,14.0,,0,0,0,0,0,0
+429,Dire Maul,11452,Wildspawn Rogue,Demon,1,8.0,,0,0,0,0,0,0
+429,Dire Maul,11453,Wildspawn Trickster,Demon,1,7.0,,0,0,0,0,0,171
+429,Dire Maul,11454,Wildspawn Betrayer,Demon,1,7.0,,0,0,0,0,0,0
+429,Dire Maul,11455,Wildspawn Felsworn,Demon,1,6.0,,0,0,0,0,168,0
+429,Dire Maul,11456,Wildspawn Shadowstalker,Demon,1,8.0,,0,0,0,0,0,0
+429,Dire Maul,11457,Wildspawn Hellcaller,Demon,1,4.0,,0,171,0,0,0,0
+429,Dire Maul,11458,Petrified Treant,Elemental,1,21.0,,0,0,0,0,0,0
+429,Dire Maul,11459,Ironbark Protector,Elemental,1,8.0,,0,0,0,0,0,0
+429,Dire Maul,11461,Warpwood Guardian,Elemental,1,10.0,,0,-58,0,0,0,0
+429,Dire Maul,11462,Warpwood Treant,Elemental,1,13.0,,0,-55,0,0,0,0
+429,Dire Maul,11464,Warpwood Tangler,Elemental,1,7.0,,0,-56,0,0,0,0
+429,Dire Maul,11465,Warpwood Stomper,Elemental,1,5.0,,0,-58,0,0,0,0
+429,Dire Maul,11466,Highborne Summoner,Undead,1,18.0,,0,0,0,0,0,0
+429,Dire Maul,11467,Tsu'zee,Undead,1,1.0,,0,0,0,0,0,0
+429,Dire Maul,11469,Eldreth Seether,Undead,1,12.0,,0,0,0,0,0,0
+429,Dire Maul,11471,Eldreth Apparition,Undead,1,14.0,,0,0,0,0,0,0
+429,Dire Maul,11472,Eldreth Spirit,Undead,1,15.0,,0,0,0,0,0,0
+429,Dire Maul,11473,Eldreth Spectre,Undead,1,8.0,,0,0,0,0,0,0
+429,Dire Maul,11475,Eldreth Phantasm,Undead,1,11.0,,0,0,0,0,0,0
+429,Dire Maul,11476,Skeletal Highborne,Undead,0,19.0,,0,0,0,0,0,0
+429,Dire Maul,11477,Rotting Highborne,Undead,0,17.0,,0,0,0,0,0,0
+429,Dire Maul,11480,Arcane Aberration,Elemental,1,16.0,Arcane,0,0,0,0,0,0
+429,Dire Maul,11483,Mana Remnant,Elemental,1,24.0,Arcane,0,0,0,0,0,0
+429,Dire Maul,11484,Residual Monstrosity,Elemental,1,9.0,Arcane,0,0,0,0,0,0
+429,Dire Maul,11487,Magister Kalendris,Undead,1,1.0,,0,0,0,0,0,0
+429,Dire Maul,11488,Illyanna Ravenoak,Undead,1,1.0,,0,0,0,0,0,0
+429,Dire Maul,11489,Tendris Warpwood,Elemental,1,1.0,,0,60,300,60,60,60
+429,Dire Maul,11490,Zevrim Thornhoof,Demon,1,1.0,,0,0,0,0,0,0
+429,Dire Maul,11491,Old Ironbark,Elemental,1,1.0,,0,290,290,290,290,290
+429,Dire Maul,11492,Alzzin the Wildshaper,Demon,1,1.0,,0,0,180,0,0,0
+429,Dire Maul,11496,Immol'thar,Demon,1,1.0,,0,0,0,0,0,0
+429,Dire Maul,11501,King Gordok,Humanoid,1,1.0,,0,0,0,0,0,0
+429,Dire Maul,13021,Warpwood Crusher,Elemental,1,13.0,,0,0,0,0,0,0
+429,Dire Maul,13022,Whip Lasher,Elemental,0,134.0,Nature,0,0,0,0,0,0
+429,Dire Maul,13036,Gordok Mastiff,Beast,0,66.33,,0,0,0,0,0,0
+429,Dire Maul,13160,Carrion Swarmer,Beast,0,70.0,,0,0,0,0,0,0
+429,Dire Maul,13196,Phase Lasher,Elemental,1,10.0,,0,0,0,0,275,0
+429,Dire Maul,13197,Fel Lash,Elemental,1,8.5,,0,0,0,0,0,0
+429,Dire Maul,13276,Wildspawn Imp,Demon,0,20.0,,0,168,0,0,0,0
+429,Dire Maul,13280,Hydrospawn,Elemental,1,1.0,Frost,0,0,0,0,0,0
+429,Dire Maul,13285,Death Lash,Elemental,1,12.5,,0,0,0,0,0,0
+429,Dire Maul,14303,Petrified Guardian,Elemental,1,10.0,,0,0,0,0,0,0
+429,Dire Maul,14308,Ferra,Beast,1,1.0,,0,0,0,0,0,0
+429,Dire Maul,14327,Lethtendris,Humanoid,1,1.0,,0,0,0,0,0,0
+429,Dire Maul,14349,Pimgib,Humanoid,1,1.0,,0,0,0,0,0,0
+429,Dire Maul,14386,Wandering Eye of Kilrogg,Demon,0,2.0,,0,0,0,0,0,0
+429,Dire Maul,14398,Eldreth Darter,Dragonkin,1,9.0,,0,0,0,0,0,0
+429,Dire Maul,14399,Arcane Torrent,Elemental,1,10.0,Arcane,0,0,0,0,0,0
+429,Dire Maul,14400,Arcane Feedback,Elemental,0,38.0,Arcane,0,0,0,0,0,0
+429,Dire Maul,14690,Revanchion,Undead,1,1.0,,0,171,171,171,171,171
