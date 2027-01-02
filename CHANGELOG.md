@@ -2,6 +2,12 @@
 
 What changed in each version of Trinket Helper, newest first. The same notes show in the game: open the settings and click **What's new**.
 
+## 0.15.1 - 2 January 2027
+
+### Fixed
+
+- Carrying a trinket such as Hook of the Master Angler caused an error in Auto ranking and the trinket tips.
+
 ## 0.15.0 - 2 January 2027
 
 ### New

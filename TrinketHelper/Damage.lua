@@ -119,7 +119,7 @@ function D.Read(lines)
             local share = (crit or 0) + (aim or 0) + (speed or 0) * .6 + (line:find("extra attack") and (pct or 2) * .5 or 0)
             if share > 0 then
                 Add(share / 100 * up, nil, line:find("spell") and not line:find("melee") and "spell" or (line:find("melee") or line:find("ranged") or line:find("extra attack") or line:find("attack speed")) and "attack" or nil)
-                all[#all].share = true
+                if up > 0 then all[#all].share = true end -- a use with no time given adds nothing
                 found = true
             end
             if not found and not struck and line:find("damage") and line:find("summon") then all.unknown = true end

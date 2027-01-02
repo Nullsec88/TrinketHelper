@@ -66,4 +66,6 @@ W.place={"Alcaz Prison","party",2994} Run(1) Foe("Humanoid","Strashaz",1,true) C
 tip:Hide() W.place=nil Run(1) for _,r in ipairs(TrinketDeckOptions.rows) do if r.title=="Trinket tips" then ClickB(r,"LeftButton") end end assert(DB.tips==false)
 W.worn[13]=1 W.place={"City of Dalaran","party",2959} Run(6) assert(not tip.shown,"tips are off")
 -- after a reload with auto on, it comes back
+-- odd wording must never stop it: a use that gives a speed but no time
+local odd=TrinketHelperDamage.Read({"Use: Transform into a frenzy fish which grants water breathing and increases your swim speed by 25%. Can only be used while swimming."}) assert(type(odd)=="table")
 print("auto ranking fine")

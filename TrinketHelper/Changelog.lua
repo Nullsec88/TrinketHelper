@@ -1,5 +1,8 @@
 -- Made from CHANGELOG.md by tools/build.py. Change that file, not this one.
 TrinketHelperNotes = {
+    { "0.15.1", "2 January 2027",
+        { "Fixed", "Carrying a trinket such as Hook of the Master Angler caused an error in Auto ranking and the trinket tips." },
+    },
     { "0.15.0", "2 January 2027",
         { "New", "Auto ranking: wears your most damaging trinkets for the dungeon or raid you're in. Switch it on in the ranked list.", "It reads what each trinket does, then weighs it against who lives there: naga, undead, orcs, demons and more.", "Farming something? Press Pick enemy and choose naga, undead, orcs or any of 22 kinds yourself.", "It learns who is immune as you fight, and remembers.", "Trinket tips: a small card suggests a better trinket when yours is wasted. Settings can turn it off.", "Your own order is saved. When you leave, it asks if you want it back." },
         { "Changed", "The demo shows where Auto ranking is." },
