@@ -24,6 +24,10 @@ if not os.environ.get('ONLY') or 'lodestone' in STYLES:
     for f in os.listdir('TrinketHelper/art'): L.execute(f"ARTFILES['{f}']=true ARTFILES['{f.replace('.tga','')}']=true")
     L.execute('PAINTALL=true'); r('tests/stub.lua'); L.execute("TrinketHelperDB={style='lodestone'} STYLE='lodestone'"); r('TrinketHelper/Changelog.lua'); r('TrinketHelper/TrinketHelper.lua'); r('tests/tests_live.lua')
 
+for style in STYLES:
+    L=lua51.LuaRuntime(); r=lambda p:L.execute(open(p).read()); L.execute("ARTFILES=setmetatable({},{__index=function() return true end})"); L.globals().LETTERS=width
+    r('tests/stub.lua'); L.execute(f"TrinketHelperDB={{style='{style}',toured=true}}"); r('TrinketHelper/Changelog.lua'); r('TrinketHelper/TrinketHelper.lua'); print(style,end=' '); r('tests/tests_auto.lua')
+
 # COMPASS: its own tests, each style in a fresh game
 for style in STYLES:
     L=lua51.LuaRuntime(); r=lambda p:L.execute(open(p).read())

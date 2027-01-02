@@ -440,8 +440,11 @@ end
 
 local function KeepTime(id) return char.keep[id] or sim and 4 or EffectTime(id) end
 
+-- The list Ranked goes by: yours, or the one Auto ranking made for where you are.
+function HZ.List() return char.auto and not sim and HZ.best or char.rank end
+
 local function RankOf(id)
-    for i, ranked in ipairs(char.rank) do
+    for i, ranked in ipairs(HZ.List()) do
         if ranked == id then return i end
     end
 end
@@ -531,7 +534,7 @@ RankStep = function()
     -- ones still cooling down fill in, so they're already on when they're ready.
     local best = {}
     for _, wantReady in ipairs({ true, false }) do
-        for _, id in ipairs(char.rank) do
+        for _, id in ipairs(HZ.List()) do
             if #best == #free then break end
             if Owned(id) and not taken[id] and (not HZ.Resting(id) or Worn(TOP) == id or Worn(BOTTOM) == id) then
                 local _, left = CooldownOf(id)
@@ -579,6 +582,7 @@ RankStep = function()
 end
 
 local function SetRanked(on)
+    if not on then char.auto = nil end
     char.ranked = on
     wipe(hold)
     HZ.NoteWorn() -- what's on already isn't a hand pick
@@ -586,7 +590,7 @@ local function SetRanked(on)
     for _, slot in ipairs({ TOP, BOTTOM }) do
         if auto[slot] then ClearSlot(slot) end
     end
-    if on and #char.rank == 0 then
+    if on and #HZ.List() == 0 then
         Say("Ranked is on. Now add trinkets to the list.", GOLD)
     else
         Say(on and "Ranked swap is on." or "Ranked swap is off.", TEAL)
@@ -2347,7 +2351,7 @@ end
 
 function Pixel.Glide()
     local before, now = Pixel.row, {}
-    for i, id in ipairs(char.rank) do now[id] = i end
+    for i, id in ipairs(HZ.List()) do now[id] = i end
     Pixel.row = now
     if not before then return end -- the window has only just opened
     for id, i in pairs(now) do
@@ -2775,7 +2779,8 @@ local TOUR = {
     { "Ranked", "Click your three best, best one first. One more.", Play.AddSpot, Play.AddNext, .6, yours = Play.Ranks(3), wait = 3 },
     { "Ranked", "Now switch Ranked on.", function() return ranks.power end, function() SetRanked(true); RefreshRanks() end, 3,
         yours = function() return function() return char.ranked end end, after = "Your two best are on, and they stay on." },
-    { "Ranked", "On each row, Keep on sets how long a trinket stays after you use it, and Lock pins it to its slot.", function() return ranks.rows[1].keep end, nil, 5 },
+    { "Ranked", "On each row, Keep on sets how long a trinket stays after you use it, and Lock pins it to its slot.", function() return ranks.rows[1].keep end, nil, 4 },
+    { "Ranked", "Auto ranking sorts them for you: most damage first, for the dungeon you're in. Your own order is kept.", function() return ranks.auto end, nil, 4 },
     { "Ranked", "A fight! Click your best trinket to use it.", function() return equipped[Play.Best()] end, function() sim.Use(Play.Best()) end, 5,
         start = function() ranks:Hide(); Play.BossStart() end,
         yours = function() local id = char.rank[1]; return function() return sim.cool[id] ~= nil end end,
@@ -4223,6 +4228,9 @@ function Make.Options()
     Skin(function() -- Balance has no panel to fade
         for _, f in ipairs({ fade, fade.less, fade.more }) do f:SetShown(T ~= STYLES.float) end
     end)
+    Row("Trinket tips", function() return db.tips and "On" or "Off" end,
+        "Tells you when what you're fighting is immune to your trinket, or when another one should do a lot more damage there. It only asks. Nothing changes unless you say so.",
+        function() db.tips = not db.tips; if not db.tips then HZ.HideTip() end end, function() return db.tips end)
     Row("Lock panel in place", function() return db.locked and "On" or "Off" end,
         "Stops the panel being dragged by accident. To move it, turn this off and drag any spot that isn't a trinket.",
         function() db.locked = not db.locked end, function() return db.locked end)
@@ -4335,7 +4343,7 @@ local function RowHelp(b, title, text)
     b:SetScript("OnEnter", function(self)
         Ease.Tip(self)
         GameTooltip:SetText(type(title) == "function" and title() or title)
-        GameTooltip:AddLine(text, .58, .93, .68, true)
+        GameTooltip:AddLine(type(text) == "function" and text() or text, .58, .93, .68, true)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -4344,6 +4352,376 @@ end
 function Ease.Reread(b)
     if b:IsVisible() then b:GetScript("OnEnter")(b) else GameTooltip:Hide() end
 end
+
+---------------------------------------------------------------- auto ranking
+
+function Make.Auto() -- a function, because the file is out of names
+local D = TrinketHelperDamage
+local known, asked, worth = {}, {}, {} -- what each trinket does; what was already suggested here; what it's worth here
+local here, place, since, lastPlace, role = nil, nil, 0, nil, nil
+local LEAST = 1.2 -- a suggestion has to be worth at least a fifth more
+
+-- What a trinket does. The text can load late, so nothing is remembered until it's there.
+local function Effects(id)
+    if known[id] then return known[id] end
+    local data = C_TooltipInfo and C_TooltipInfo.GetItemByID(id)
+    if not data or not data.lines or #data.lines < 2 then return nil end
+    local lines = {}
+    for _, line in ipairs(data.lines) do if line.leftText ~= nil then table.insert(lines, line.leftText) end end
+    local read = D.Read(lines)
+    if read and #lines > 1 then known[id] = read end
+    return read
+end
+
+-- Where you are: a dungeon or raid by its number, anywhere else by the zone's name.
+local function Where()
+    local name, kind, _, _, _, _, _, map = GetInstanceInfo()
+    if kind == "party" or kind == "raid" then return map, name end
+    return nil, GetRealZoneText and GetRealZoneText() or name or "this zone"
+end
+
+local PLURAL = { Undead = "undead", Aquatic = "sea creatures", Mechanical = "machines", Elf = "elves", Dwarf = "dwarves", Worgen = "worgen", Dragonkin = "dragonkin", Naga = "naga" }
+local function Them(kind) return PLURAL[kind] or kind:lower() .. "s" end
+
+function HZ.PlaceName()
+    if here and not here.sure and here.main then return Them(here.main) end
+    return here and here.name or lastPlace or "where you are"
+end
+
+local function Count()
+    role = D.Role()
+    local map, name = Where()
+    local level, foe = UnitLevel and UnitLevel("player") or 60, char.auto and char.auto.foe
+    here = foe and D.Only(foe, role, level) or D.Here(map, role, level)
+    here.name = here.name or name
+    wipe(worth)
+    local all, seen = {}, {}
+    local function Take(id)
+        if not id or seen[id] then return end
+        seen[id] = true
+        local sum, why = D.Worth(Effects(id), here)
+        worth[id] = { sum = sum, why = why }
+        table.insert(all, id)
+    end
+    for _, slot in ipairs({ TOP, BOTTOM }) do Take(Worn(slot)) end
+    for _, id in ipairs(order) do Take(id) end
+    return all
+end
+
+-- The best first. What you've ranked yourself breaks ties and follows after, and trinkets that do no damage stay out.
+local function Sort()
+    local all = Count()
+    local mine, list = {}, {}
+    for i, id in ipairs(char.rank) do mine[id] = i end
+    for i, id in ipairs(all) do if worth[id].sum >= 1 then table.insert(list, id) end worth[id].at = mine[id] or 100 + i end
+    table.sort(list, function(a, b)
+        local x, y = math.floor(worth[a].sum + .5), math.floor(worth[b].sum + .5)
+        if x ~= y then return x > y end
+        return worth[a].at < worth[b].at
+    end)
+    for _, id in ipairs(char.rank) do if not worth[id] or worth[id].sum < 1 then table.insert(list, id) end end
+    while #list > MAX_RANKS do table.remove(list) end
+    -- A new order has to be clearly better, or it would change after every kill.
+    local old = HZ.best
+    if old and HZ.bestFor == place and #old == #list then
+        local same, was, now = true, 0, 0
+        for i = 1, #list do if not worth[old[i]] and not mine[old[i]] then same = false end end
+        for i = 1, math.min(2, #list) do was, now = was + (worth[old[i]] and worth[old[i]].sum or 0), now + (worth[list[i]] and worth[list[i]].sum or 0) end
+        if same and now < was * 1.05 then return end
+    end
+    HZ.best, HZ.bestFor = list, place
+end
+
+local function Much(sum) return sum < 10 and math.floor(sum + .5) or math.floor(sum / 10 + .5) * 10 end
+-- Short for the row, or a full sentence. The second value: true for a match, false for an immunity.
+function HZ.Reason(id, long)
+    local w = worth[id]
+    if not w or w.sum < 1 and not (w.why and w.why.immune) then
+        return long and "It does no damage we can read, so it comes after the ones that do." or "No damage"
+    end
+    local why = w.why
+    local about = "About " .. Much(w.sum) .. " damage a minute here, by our estimate."
+    if why and why.immune then
+        return long and about .. " " .. (here.picked and "Some you fought were" or why.share >= 50 and "Most" or "Some") .. (here.picked and "" or " enemies here are") .. " immune to " .. why.immune:lower() .. "." or "Immune here", false
+    elseif why then
+        return long and about .. (why.only and " It works on " .. Them(why.kind) .. (here.picked and "." or ", and they're here.") or " It hits " .. Them(why.kind) .. " " .. why.times .. " times as hard.")
+            or (why.only and "" or "x" .. why.times .. " ") .. why.kind, true
+    end
+    return long and about or "~" .. Much(w.sum)
+end
+
+-- foe: one kind of enemy to rank for. Without it, wherever you are.
+function HZ.Auto(on, foe)
+    if sim then return Say("Auto ranking works on your real trinkets, after the demo.", GOLD) end
+    if on then
+        Scan()
+        local before = char.auto
+        HZ.best = nil
+        char.auto = { was = char.ranked == true, place = place, foe = foe }
+        if before then char.auto.was = before.was end
+        Sort()
+        if #HZ.best == 0 then char.auto = before; return Say("None of your trinkets do damage we can read.", GOLD) end
+        HZ.HideTip()
+        SetRanked(true)
+        Say("Auto ranking is on for " .. HZ.PlaceName() .. ".", TEAL)
+    elseif char.auto then
+        local was = char.auto.was
+        char.auto = nil
+        HZ.HideTip()
+        SetRanked(was)
+        Say(was and "Your own order is back." or "Auto ranking is off, and so is Ranked.", TEAL)
+    end
+    Refresh()
+end
+
+-- Is a worn trinket wasted here, and is there a better one in your bags?
+local function Suggest()
+    local all = Count()
+    if not here.sure and here.count < 2 then return end -- one enemy says too little
+    for _, slot in ipairs({ TOP, BOTTOM }) do
+        local id = Worn(slot)
+        local w = id and worth[id]
+        if w and not Locked(slot) and not queue[slot] then
+            local wasted = w.why and w.why.immune and w.why.share >= 40 and w.why.loss >= .4
+            local best
+            for _, other in ipairs(all) do
+                if other ~= Worn(TOP) and other ~= Worn(BOTTOM) and not LockedSlot(other) and not HZ.Resting(other) and (not best or worth[other].sum > worth[best].sum) then best = other end
+            end
+            local b = best and worth[best]
+            local match = b and w.sum >= 1 and b.why and b.why.kind and b.sum >= w.sum * 1.3
+            if b and b.sum >= 10 and b.sum >= w.sum * LEAST and (wasted or match) then
+                local key = tostring(place) .. id .. ">" .. best
+                if not asked[key] then return { key = key, slot = slot, old = id, new = best, wasted = wasted and w.why.immune, why = b.why, gain = b.sum - w.sum } end
+            end
+        end
+    end
+end
+
+-- Twice a second: notice a new place, keep the order fresh, and speak up when it helps.
+local wait = 0
+function HZ.Watch()
+    if sim or not main then return end
+    if HZ.Dead and HZ.Dead() then return end -- running back in isn't leaving
+    local map, name = Where()
+    local now = map or name
+    if now ~= place then
+        place, since, wait = now, GetTime(), GetTime() + 3
+        D.Forget()
+        wipe(asked)
+        if HZ.tip:IsShown() then HZ.HideTip() end
+        if char.auto and HZ.best == nil then Sort() end -- just logged in
+    end
+    if D.changed or HZ.bagged ~= #order then
+        D.changed, HZ.bagged, HZ.stale = nil, #order, true
+    end
+    if char.auto and not char.ranked then char.auto = nil end
+    if InFight() then wait = math.max(wait, GetTime() + 1.5) return end
+    if GetTime() < wait then return end
+    if char.auto then
+        if char.auto.place ~= place then
+            if map and TrinketHelperPlaces.list[map] and not char.auto.foe then
+                char.auto.place = place -- on to the next dungeon, and its order
+                HZ.stale = true
+                lastPlace = nil
+            elseif not HZ.tip:IsShown() then
+                char.auto.place = place -- asked once, however the card closes
+                HZ.ShowTip({ back = true })
+            end
+        end
+        if HZ.stale or HZ.bestFor ~= place then HZ.stale = false; Sort(); rankRetryAt = 0; Refresh() end
+    elseif db.tips and HZ.stale ~= false and not HZ.tip:IsShown() and not HasQueue() and not HZ.Riding() and not (char.stealthSet and IsStealthed()) then
+        HZ.stale = false
+        local found = Suggest()
+        if found then asked[found.key] = true; HZ.ShowTip(found) end
+    end
+end
+
+-- Pick who you're farming, instead of letting it look around.
+function Make.Foes()
+    local f = CreateFrame("Frame", "TrinketHelperFoes", UIParent)
+    HZ.foes = f
+    f:SetSize(418, 272)
+    f:SetFrameStrata("DIALOG")
+    f:SetClampedToScreen(true)
+    f:EnableMouse(true)
+    Panel(f)
+    f:Hide()
+    AddOpening(f)
+    f.title = Text(f, 13, "bold")
+    f.title:SetPoint("LEFT", f, "TOPLEFT", 26, -25)
+    f.title:SetText("What are you fighting?")
+    f.list = {}
+    local function Add(kind, x, y, width)
+        local b = SmallButton(f, nil, width, 23, "light")
+        b:SetPoint("TOPLEFT", x, y)
+        b.label:ClearAllPoints()
+        b.label:SetPoint("CENTER")
+        b.label:SetText(kind or "Whoever is where I am")
+        b.kind = kind
+        b:SetScript("OnClick", function()
+            GameTooltip:Hide()
+            Click(true)
+            HZ.Auto(true, kind)
+            f.Back()
+        end)
+        RowHelp(b, kind and "Rank for " .. Them(kind) or "Rank for where I am", kind and function()
+            return "Puts the trinkets that should do the most to " .. Them(kind) .. " first, wherever you are." .. (b.made and " You have one made for them." or "")
+        end or "Goes by the dungeon you're in. Outdoors, by what you've been fighting.")
+        table.insert(f.list, b)
+    end
+    Add(nil, 24, -44, 370)
+    for i, kind in ipairs(D.KINDS) do Add(kind, 24 + (i - 1) % 4 * 93, -71 - math.floor((i - 1) / 4) * 26, 91) end
+    f.foot = Text(f, 10, "window")
+    f.foot:SetPoint("BOTTOMLEFT", 24, 22)
+    f.foot:SetText("Lit up: you carry a trinket made for these.")
+    Skin(function()
+        f.title:SetTextColor(unpack(Ease.Accent()))
+        f.foot:SetTextColor(unpack(GREY))
+    end)
+    -- It takes the list's place while it's open, and gives it back.
+    function f.Back() f:Hide(); PlaceBeside(ranks); ranks:Show(); RefreshRanks() end
+    function f.Open()
+        ranks:Hide()
+        f:SetScale(db.scale)
+        PlaceBeside(f)
+        f:Show()
+    end
+    CloseButton(f, f.Back)
+    f:HookScript("OnShow", function()
+        if not sim then Scan() end
+        for _, b in ipairs(f.list) do
+            b.made = false
+            if b.kind then
+                for _, id in ipairs({ Worn(TOP) or 0, Worn(BOTTOM) or 0, unpack(order) }) do if id > 0 and D.MadeFor(Effects(id), b.kind) then b.made = true end end
+            end
+            Tone(b, b.made and "on" or "light")
+        end
+    end)
+    for _, other in ipairs({ ranks, options }) do other:HookScript("OnShow", function() f:Hide() end) end
+    main:HookScript("OnHide", function() f:Hide() end)
+end
+
+function HZ.HideTip() if HZ.tip then HZ.tip:Hide() end end
+
+-- The card itself. Two pictures and an arrow say most of it.
+function Make.Tip()
+    local f = CreateFrame("Frame", "TrinketHelperTip", UIParent)
+    HZ.tip = f
+    f:SetSize(330, 154)
+    f:SetFrameStrata("DIALOG")
+    f:SetClampedToScreen(true)
+    f:EnableMouse(true)
+    Panel(f)
+    f:Hide()
+    AddOpening(f)
+    f.title = Text(f, 13, "bold")
+    f.title:SetPoint("LEFT", f, "TOPLEFT", 26, -25)
+    f.title:SetWidth(250)
+    f.title:SetJustifyH("LEFT")
+    f.title:SetWordWrap(false)
+    f.icons = {}
+    for i = 1, 2 do
+        local b = CreateFrame("Button", nil, f)
+        DressIcon(b, "spot")
+        Skin(function() Resize(b, T == STYLES.strike and 40 or 34, 34) end)
+        b:SetPoint("CENTER", f, "TOPLEFT", i == 1 and 42 or 102, -66)
+        b:RegisterForClicks("AnyUp")
+        b:SetScript("OnClick", function(self, button) if button == "RightButton" then Describe(self, self.id) end end)
+        b:HookScript("OnEnter", function(self)
+            Ease.Tip(self)
+            GameTooltip:SetText(ItemName(self.id))
+            GameTooltip:AddLine((HZ.Reason(self.id, true)), 1, 1, 1, true)
+            Hint(GameTooltip, "Right-click: description")
+            GameTooltip:Show()
+        end)
+        b:HookScript("OnLeave", function(self) self.described = false; GameTooltip:Hide() end)
+        f.icons[i] = b
+    end
+    f.arrow = Art(f, "ARTWORK", "chevron")
+    f.arrow:SetSize(14, 14)
+    f.arrow:SetPoint("CENTER", f, "TOPLEFT", 72, -66)
+    f.name = Text(f, 11, "bold")
+    f.name:SetPoint("TOPLEFT", 130, -42)
+    f.name:SetWidth(178)
+    f.name:SetJustifyH("LEFT")
+    f.name:SetWordWrap(false)
+    f.words = Text(f, 11, "window")
+    f.words:SetJustifyH("LEFT")
+    f.words:SetWordWrap(true)
+    f.words:SetMaxLines(3)
+    f.words:SetJustifyV("TOP")
+    f.words.lines = 3
+    f.buttons = {}
+    for i, width in ipairs({ 110, 80, 80 }) do
+        local b = SmallButton(f, "TrinketHelperTip" .. i, width, 24, i == 1 and "on" or "light", 11)
+        b.label:ClearAllPoints()
+        b.label:SetPoint("CENTER")
+        b:SetPoint("BOTTOMLEFT", 22 + (i == 1 and 0 or i == 2 and 116 or 202), 18)
+        b:SetScript("OnClick", function() GameTooltip:Hide(); f.does[i]() end)
+        RowHelp(b, function() return b.label:GetText() or "" end, function() return f.help[i] end)
+        f.buttons[i] = b
+    end
+    Skin(function()
+        f.title:SetTextColor(unpack(Ease.Accent()))
+        f.words:SetTextColor(unpack(IVORY))
+        f.name:SetTextColor(unpack(IVORY))
+        f.arrow:SetVertexColor(unpack(Ease.Accent()))
+    end)
+    CloseButton(f, function() f.does[3]() end)
+    f:SetScale(db.scale)
+end
+
+function HZ.ShowTip(s)
+    local f = HZ.tip
+    f.about = s
+    local labels
+    if s.back then
+        f.title:SetText("Keep Auto ranking on?")
+        f.words:SetText((char.auto.foe and "You've moved on. It's still set to " .. Them(char.auto.foe) .. "." or "You've left the place it was made for.") .. " Your own order is saved, and one click brings it back.")
+        labels = { "My own order", "Keep it on", "" }
+        f.help = { "Turns Auto ranking off. Ranked goes back to how you had it.", "Auto ranking goes on choosing, from what you fight here.", "" }
+        f.does = { function() Click(true); HZ.Auto(false) end, function() Click(true); char.auto.place = place; f:Hide() end, function() Click(false); char.auto.place = place; f:Hide() end }
+    else
+        local much = s.gain and Much(s.gain)
+        f.title:SetText((HZ.PlaceName():gsub("^%l", string.upper)))
+        f.name:SetText("Try " .. ItemName(s.new))
+        f.words:SetText((s.wasted and (worth[s.old].why.share >= 50 and "Most" or "Many") .. " are immune to " .. s.wasted:lower() .. "."
+            or s.why.only and "Made for " .. Them(s.why.kind) .. "." or "Hits " .. Them(s.why.kind) .. " " .. s.why.times .. " times as hard.")
+            .. " About " .. much .. " more damage a minute.")
+        labels = { "Auto ranking", "Just swap", "Not now" }
+        f.help = { "Keeps your most damaging trinkets on for " .. HZ.PlaceName() .. ". Your own order is saved, and we'll ask about going back when you leave.",
+            "Puts " .. ItemName(s.new) .. " on in place of " .. ItemName(s.old) .. ", and changes nothing else.", "Keeps what you're wearing. This one won't be suggested here again." }
+        f.does = { function() Click(true); HZ.Auto(true) end, function() f:Hide(); Pick(s.new, s.slot) end, function() Click(false); f:Hide() end }
+        for i, id in ipairs({ s.old, s.new }) do
+            f.icons[i].id = id
+            f.icons[i].icon:SetTexture(ItemIcon(id))
+            f.icons[i].icon:SetDesaturated(i == 1)
+            f.icons[i].icon:SetAlpha(i == 1 and .6 or 1)
+        end
+    end
+    for _, x in ipairs({ f.icons[1], f.icons[2], f.arrow, f.name }) do x:SetShown(not s.back) end
+    f.words:ClearAllPoints()
+    f.words:SetPoint("TOPLEFT", s.back and 24 or 130, s.back and -48 or -59)
+    f.words:SetSize(s.back and 282 or 178, s.back and 28 or 42)
+    f:SetHeight(s.back and 128 or 154)
+    for i, b in ipairs(f.buttons) do b.label:SetText(labels[i]); b:SetShown(labels[i] ~= "") end
+    -- Under the panel, or above it when there's no room.
+    f:ClearAllPoints()
+    local foot = bench:IsShown() and bench or Ease.mini
+    local low = ((foot:GetBottom() or 300) - 160) * db.scale
+    if not main:IsVisible() then f:SetPoint("TOP", UIParent, "TOP", 0, -120)
+    elseif low < 0 then f:SetPoint("BOTTOM", main, "TOP", 0, 6)
+    else f:SetPoint("TOP", foot, "BOTTOM", 0, -8) end
+    f:Show()
+    Click(true)
+    if s.back or not Moving() then return end
+    -- The old one steps aside, the arrow points, and the new one arrives with the theme's own "ready" move.
+    local a, b = f.icons[1], f.icons[2]
+    Tween(f.arrow, "come", .3, function(k) f.arrow:SetAlpha(k); f.arrow:SetPoint("CENTER", f, "TOPLEFT", 66 + 6 * EaseOut(k), -66) end, nil, .15)
+    Tween(b, "tip", .35, function(k) b:SetAlpha(k); b:SetPoint("CENTER", f, "TOPLEFT", 92 + 10 * EaseOut(k), -66) end, function() T.moves.ready(b, b.h) end, .3)
+end
+end
+Make.Auto()
 
 function Make.RankRow(i)
     local row = SmallButton(ranks, nil, 418, 24)
@@ -4379,12 +4757,12 @@ function Make.RankRow(i)
     row.down = Small("Dn", 26, -28, function() Pixel.moved = char.rank[i]; MoveRank(i, i + 1) end)
     row.remove = Small("X", 22, -4, function() table.remove(char.rank, i) end)
     row.lock = Small("Lock", 40, -86, function()
-        local id = char.rank[i]
+        local id = HZ.List()[i]
         local slot = LockedSlot(id)
         SetLock(id, not slot and TOP or slot == TOP and BOTTOM or nil)
     end)
     row.keep = Small("", 44, -130, function(button)
-        local id = char.rank[i]
+        local id = HZ.List()[i]
         if IsShiftKeyDown() then
             char.keep[id] = nil
         else
@@ -4392,21 +4770,27 @@ function Make.RankRow(i)
         end
     end)
     RowHelp(row.lock, function()
-        local slot = LockedSlot(char.rank[i])
+        local slot = LockedSlot(HZ.List()[i])
         return slot and "Locked in the " .. SLOT_NAME[slot] .. " slot" or "Not locked"
     end, "Click to change: top slot, bottom slot, or not locked. A locked trinket goes in that slot and is never swapped out, even on cooldown.")
     RowHelp(row.keep, function()
-        local id = char.rank[i]
+        local id = HZ.List()[i]
         return "Keep on after use: " .. KeepTime(id) .. " sec" .. (char.keep[id] and " (set by you)" or " (from its description)")
     end, "After you use this trinket, it stays on this long so its effect isn't cut short. Left-click adds 5 seconds, right-click takes 5 off, Shift-click goes back to the time in its description.")
     RowHelp(row.up, "Move up", "Higher trinkets are worn first.")
     RowHelp(row.down, "Move down", "Higher trinkets are worn first.")
     RowHelp(row.remove, "Take off the list", "Ranked swap will ignore this trinket.")
-    RowHelp(row, function() return "Rank " .. i .. ": " .. ItemName(char.rank[i]) end,
-        "Drag it onto another row to move it, or use Up and Dn. Right-click: description")
+    RowHelp(row, function() return "Rank " .. i .. ": " .. ItemName(HZ.List()[i]) end,
+        function() return char.auto and HZ.Reason(HZ.List()[i], true) .. " Right-click: description" or "Drag it onto another row to move it, or use Up and Dn. Right-click: description" end)
+    -- With Auto ranking on, why it's here stands where the buttons to move it were.
+    row.why = Text(row, 10, "window")
+    row.why:SetPoint("RIGHT", -7, 0)
+    row.why:SetWidth(76)
+    row.why:SetJustifyH("RIGHT")
+    row.why:SetWordWrap(false)
     row:HookScript("OnLeave", function(self) self.described = false end)
     row:SetScript("OnClick", function(self, button)
-        if button == "RightButton" then Describe(self, char.rank[i]) end
+        if button == "RightButton" then Describe(self, HZ.List()[i]) end
     end)
     row:RegisterForDrag("LeftButton")
     local function RowUnderMouse()
@@ -4416,8 +4800,9 @@ function Make.RankRow(i)
             end
         end
     end
-    row:SetScript("OnDragStart", function(self) Pixel.Lift(self, char.rank[i], RowUnderMouse) end)
+    row:SetScript("OnDragStart", function(self) if char.auto then return Say("Auto ranking keeps this order. Turn it off to change yours.", GOLD) end Pixel.Lift(self, char.rank[i], RowUnderMouse) end)
     row:SetScript("OnDragStop", function(self)
+        if char.auto then return end
         Pixel.Drop(RowUnderMouse() ~= nil)
         for _, other in ipairs(ranks.rows) do
             if other ~= self and other:IsShown() and other:IsMouseOver() then
@@ -4471,6 +4856,7 @@ function Make.Ranks()
     local sub = Text(ranks, 11, "window")
     sub:SetPoint("TOPLEFT", 23, -42)
     sub:SetText("Your best ready trinkets go on when combat ends.")
+    ranks.sub = sub
     for i = 1, MAX_RANKS do Make.RankRow(i) end
     ranks.keepTitle = Text(ranks, 11, "window")
     ranks.keepTitle:SetPoint("BOTTOM", ranks, "TOPLEFT", 288, -71) -- same place, but not tied to a row that moves
@@ -4489,6 +4875,26 @@ function Make.Ranks()
     power:SetScript("OnClick", function() SetRanked(not char.ranked); Click(char.ranked); RefreshRanks(); Ease.Reread(power) end)
     RowHelp(power, function() return "Ranked swap: " .. (char.ranked and "On" or "Off") end,
         "When you use a trinket, the next ready one goes on. The better one comes back when it's ready again. If they're all down, your highest ranked go on. Swaps wait for combat to drop.")
+    local own = SettingRow(ranks, 418, 30)
+    ranks.auto = own
+    own.name:SetText("Auto ranking")
+    own.switch = Switch(own)
+    own.switch:SetPoint("RIGHT", -9, 0)
+    own.where = Text(own, 11, "window")
+    own.where:SetPoint("RIGHT", -152, 0)
+    own.where:SetWidth(160)
+    own.where:SetJustifyH("RIGHT")
+    own.where:SetWordWrap(false)
+    own.pick = SmallButton(own, nil, 94, 21, "light")
+    own.pick:SetPoint("RIGHT", -51, 0)
+    own.pick.label:ClearAllPoints()
+    own.pick.label:SetPoint("CENTER")
+    own.pick.label:SetText("Pick enemy")
+    own.pick:SetScript("OnClick", function() Click(true); GameTooltip:Hide(); HZ.foes.Open() end)
+    RowHelp(own.pick, "Pick what you're farming", "Ranks for one kind of enemy, such as naga or undead, instead of the place you're in.")
+    own:SetScript("OnClick", function() HZ.Auto(char.auto == nil); Click(char.auto ~= nil); RefreshRanks(); Ease.Reread(own) end)
+    RowHelp(own, function() return "Auto ranking: " .. (char.auto and "On" or "Off") end,
+        "Puts the trinkets that should do the most damage here first. It reads what each one does, knows who lives in each dungeon, and learns who is immune as you fight. Your own order is kept, and comes back when you turn this off.")
     local where = SettingRow(ranks, 270, 30)
     ranks.where = where
     where:EnableMouse(false)
@@ -4519,14 +4925,23 @@ end
 RefreshRanks = function()
     if not ranks or not ranks:IsShown() then return end
     Pixel.Glide()
+    local list = HZ.List()
+    local shown = math.min(#list, MAX_RANKS)
     for i, row in ipairs(ranks.rows) do
-        local id = char.rank[i]
+        local id = list[i]
         row:SetShown(id ~= nil)
         if id then
             row.icon:SetTexture(ItemIcon(id))
+            for _, b in ipairs({ row.up, row.down, row.remove }) do b:SetShown(not char.auto) end
+            row.why:SetShown(char.auto ~= nil)
+            if char.auto then
+                local words, good = HZ.Reason(id)
+                row.why:SetText(words)
+                row.why:SetTextColor(unpack(good == nil and GREY or good and GOLD or { 1, .5, .4 }))
+            end
             row.label:SetText(ItemName(id))
             row.up:SetAlpha(i > 1 and 1 or .3)
-            row.down:SetAlpha(i < #char.rank and 1 or .3)
+            row.down:SetAlpha(i < #list and 1 or .3)
             local slot = LockedSlot(id)
             row.lock.label:SetText(slot == TOP and "Top" or slot == BOTTOM and "Bot" or "Lock")
             Tone(row.lock, slot and "on" or "light")
@@ -4543,15 +4958,16 @@ RefreshRanks = function()
             end
         end
     end
-    ranks.keepTitle:SetShown(#char.rank > 0)
-    local y = -72 - #char.rank * 26 - 4
+    ranks.keepTitle:SetShown(#list > 0)
+    local y = -72 - shown * 26 - 4
     ranks.addTitle:ClearAllPoints()
     ranks.addTitle:SetPoint("TOPLEFT", 23, y)
-    ranks.addTitle:SetText(#char.rank == 0 and "Click your best trinket first, then the next:" or "Click to add:")
+    ranks.addTitle:SetText(char.auto and "Your own order is saved. It's back when this is off." or #char.rank == 0 and "Click your best trinket first, then the next:" or "Click to add:")
+    ranks.sub:SetText(char.auto and "Most damage first for " .. HZ.PlaceName() .. ", estimated." or "Your best ready trinkets go on when combat ends.")
     y = y - 16
     local n = 0
     for _, id in ipairs(order) do
-        if not RankOf(id) and n < MAX_SPOTS then
+        if not char.auto and not RankOf(id) and n < MAX_SPOTS then
             n = n + 1
             local b = ranks.adds[n]
             b.id = id
@@ -4561,7 +4977,7 @@ RefreshRanks = function()
             b:Show()
         end
     end
-    if n == 0 then ranks.addTitle:SetText(#order == 0 and "You have no trinkets with you yet." or "All your trinkets are on the list.") end
+    if n == 0 and not char.auto then ranks.addTitle:SetText(#order == 0 and "You have no trinkets with you yet." or "All your trinkets are on the list.") end
     for i = n + 1, MAX_SPOTS do ranks.adds[i].id = nil; ranks.adds[i]:Hide() end
     y = y - math.ceil(n / 12) * 32 - 6
     ranks.power:ClearAllPoints()
@@ -4571,6 +4987,12 @@ RefreshRanks = function()
     ranks.where:SetPoint("TOPLEFT", 170, y)
     ranks.where:SetAlpha(char.ranked and 1 or .55)
     for _, b in ipairs(ranks.picks) do Tone(b, b.choice == char.rankSlots and "on" or "light") end
+    y = y - 34
+    ranks.auto:ClearAllPoints()
+    ranks.auto:SetPoint("TOPLEFT", 22, y)
+    ranks.auto.switch.Set(char.auto ~= nil)
+    ranks.auto.where:SetText(char.auto and HZ.PlaceName():gsub("^%l", string.upper) or "Most damage for where you are")
+    ranks.auto.where:SetTextColor(unpack(char.auto and GOLD or GREY))
     ranks:SetHeight(-y + 56)
 end
 
@@ -4608,6 +5030,7 @@ ApplyLayout = function()
     main:SetScale(db.scale)
     options:SetScale(db.scale)
     ranks:SetScale(db.scale)
+    if HZ.tip then HZ.tip:SetScale(db.scale); HZ.foes:SetScale(db.scale) end
     -- Letters come out wider or narrower at a new size, so everything is measured again.
     for _, f in ipairs(Words) do f.seen = nil end
     for _, b in ipairs(setButtons) do b.fitState = nil end
@@ -5193,11 +5616,13 @@ function Make.All()
     Pixel.BuildDrag()
     Make.Options()
     Make.Ranks()
+    Make.Tip()
+    Make.Foes()
     Make.Minimap()
     Ease.Lend()
     -- Esc closes these two like any other window in the game.
     if UISpecialFrames then
-        for _, name in ipairs({ "TrinketDeckOptions", "TrinketDeckRanks" }) do table.insert(UISpecialFrames, name) end
+        for _, name in ipairs({ "TrinketDeckOptions", "TrinketDeckRanks", "TrinketHelperTip", "TrinketHelperFoes" }) do table.insert(UISpecialFrames, name) end
     end
     ApplyLayout()
     main:SetShown(db.shown)
@@ -5326,12 +5751,12 @@ Refresh = function()
     for i, slab in ipairs(main.slabs) do slab:SetShown(strike and i <= rows) end
 
     rankButton.label:SetText("Ranked")
-    rankButton.state:SetText(char.ranked and "On" or "Off")
+    rankButton.state:SetText(char.ranked and (char.auto and "Auto" or "On") or "Off")
     rankButton.state:SetTextColor(unpack(char.ranked and (rogue and GREEN or T.fine and T.slot.wait or TEAL) or GREY))
     -- The best one that's ready and not on yet.
     local upNext
     if char.ranked then
-        for _, id in ipairs(char.rank) do
+        for _, id in ipairs(HZ.List()) do
             if not upNext and Owned(id) and Worn(TOP) ~= id and Worn(BOTTOM) ~= id and select(2, CooldownOf(id)) <= EQUIP_LOCK and not HZ.Resting(id) then upNext = id end
         end
     end
@@ -5663,7 +6088,7 @@ function on.PLAYER_LOGIN()
     TrinketHelperCharDB = TrinketHelperCharDB or type(TrinketDeckCharDB) == "table" and CopyTable(TrinketDeckCharDB) or {}
     db, char = TrinketHelperDB, TrinketHelperCharDB
     if used and not db.version then db.version = "0.10.1" end -- versions before this one didn't write it down
-    for key, value in pairs({ scale = 1, ground = 1, sound = true, motion = true, style = "rogue", locked = false, shown = true, angle = 3.6 }) do
+    for key, value in pairs({ scale = 1, ground = 1, sound = true, motion = true, tips = true, style = "rogue", locked = false, shown = true, angle = 3.6 }) do
         if db[key] == nil then db[key] = value end
     end
     -- Each character has its own theme, and starts on the one for its class.
@@ -5672,6 +6097,7 @@ function on.PLAYER_LOGIN()
         for key, look in pairs(STYLES) do if look.class == class then char.style = key end end
     end
     db.style = STYLES[char.style] and char.style or STYLES[db.style] and db.style or "rogue"
+    db.cant = db.cant or {} -- what single enemies turned out to be immune to
     db.pos = db.pos or { x = 0, y = -180 }
     char.order, char.sets, char.keys = char.order or {}, char.sets or {}, char.keys or {}
     char.rank = char.rank or {}
@@ -5696,15 +6122,22 @@ function on.PLAYER_LOGIN()
     C_Timer.After(3, function() if sim then sim.rode = HZ.OnMount() else HZ.rode = HZ.Mounted() end end) -- once the bags have loaded
     C_Timer.NewTicker(.5, function()
         HZ.Ride()
+        HZ.Watch()
         RankStep()
         if HasQueue() and not worker and not InFight() then StartWorker() end -- whatever event was missed
         RefreshRanks()
     end)
     for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UPDATE_STEALTH",
         "PLAYER_EQUIPMENT_CHANGED", "BAG_UPDATE_DELAYED", "BAG_UPDATE_COOLDOWN", "PLAYER_ENTERING_WORLD",
-        "GROUP_JOINED", "CHAT_MSG_ADDON", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_LOGOUT", "READY_CHECK" }) do
+        "PLAYER_TARGET_CHANGED", "GROUP_JOINED", "CHAT_MSG_ADDON", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_LOGOUT", "READY_CHECK" }) do
         events:RegisterEvent(event)
     end
+    if events.RegisterUnitEvent then events:RegisterUnitEvent("UNIT_COMBAT", "target") else events:RegisterEvent("UNIT_COMBAT") end
+end
+
+function on.PLAYER_TARGET_CHANGED() TrinketHelperDamage.NewTarget(db.cant) end
+function on.UNIT_COMBAT(unit, event, _, _, school)
+    if unit == "target" and not sim then TrinketHelperDamage.Combat(event, school, db.cant) end
 end
 
 function on.PLAYER_REGEN_DISABLED()

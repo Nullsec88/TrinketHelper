@@ -78,7 +78,7 @@ do
     if T()=="Ranked" and (TrinketDeckTop.next.shown or TrinketDeckBottom.next.shown) then saw.nextup=true end
   end
   for _,k in ipairs{"The panel","Ranked","Profiles","Mounting","list","named","options","ride","nextup"} do eq(saw[k],true,"tour shows "..k) end
-  assert(steps==20,"every step seen "..steps); same("full tour")
+  assert(steps==21,"every step seen "..steps); same("full tour")
   -- skipping part by part
   ClickB(row("Demo"),"LeftButton") PlayAll(); Run(2); NextPart(); eq(T(),"Profiles","skip 1"); Run(3); NextPart(); eq(T(),"Mounting","skip 2"); Run(11); NextPart(); eq(T(),"Ranked","skip 3"); eq(TrinketDeckOptions.shown,false,"settings closed"); Run(6); NextPart(); same("skipped"); Run(60); same("nothing left ticking")
   -- clicking everything while it runs, then a real pull in the middle of typing a name

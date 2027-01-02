@@ -1,5 +1,9 @@
 -- Made from CHANGELOG.md by tools/build.py. Change that file, not this one.
 TrinketHelperNotes = {
+    { "0.15.0", "2 January 2027",
+        { "New", "Auto ranking: wears your most damaging trinkets for the dungeon or raid you're in. Switch it on in the ranked list.", "It reads what each trinket does, then weighs it against who lives there: naga, undead, orcs, demons and more.", "Farming something? Press Pick enemy and choose naga, undead, orcs or any of 22 kinds yourself.", "It learns who is immune as you fight, and remembers.", "Trinket tips: a small card suggests a better trinket when yours is wasted. Settings can turn it off.", "Your own order is saved. When you leave, it asks if you want it back." },
+        { "Changed", "The demo shows where Auto ranking is." },
+    },
     { "0.14.0", "1 January 2027",
         { "New", "Twenty living themes. Each is built around one moving idea, and the whole panel joins in when you swap or use a trinket.", "All nine class themes, Rogue's kit and Strike have new animations of their own for a swap, a use and a trinket that's ready again.", "Balance replaces No panel. There's still no background: your trinkets hang from brass wire that tips and settles as you swap.", "Everything plays folded too, and goes still if you turn Animations off." },
         { "Changed", "The demo starts at once: making a profile, wearing it when you mount, then Ranked. About a minute.", "The themes in settings are now on pages. Click the line above them to turn the page.", "This version has new pictures and fonts, so close the game and start it again. A reload isn't enough." },

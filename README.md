@@ -44,6 +44,8 @@ Your settings, rankings and profiles are kept every time. After an update, a win
 - **Ranked:** put your trinkets in order, best first. When you use one, the next ready one goes on, and the best comes back when it's ready again.
 - **Lock and keep on:** lock a trinket in its slot whatever the ranking says, and set how long each one stays on after you use it.
 - **Profiles:** six named pairs, such as Opener, Fight or Raid. One click puts both on. They can also go on when you stealth or when a fight ends.
+- **Auto ranking:** switch it on in the ranked list and it wears your most damaging trinkets for the dungeon or raid you're in, or for the enemy you pick. It reads what each trinket does, knows who lives there, and learns who is immune as you fight. The damage numbers are estimates. Your own order is saved.
+- **Trinket tips:** when your trinket is wasted on what you're fighting, a small card suggests a better one. It never swaps without your click.
 - **When I mount:** choose a profile for riding. It goes on when you mount, and what you had before comes back when you get off. If Ranked was on, it takes over again.
 - **Keys:** give any trinket or profile a key.
 - **Themes:** one for each class and three for anyone. Each character keeps its own.
@@ -81,3 +83,5 @@ python3 tests/fit.py   # does every word fit, in every theme and size
 The fonts in `TrinketHelper/art` are open source under the SIL Open Font License. Each one's licence is next to it.
 
 Trinket Helper is a fan-made add-on and isn't affiliated with Blizzard Entertainment.
+
+What lives in the Classic dungeons comes from [CMaNGOS Classic-DB](https://github.com/cmangos/classic-db); the newer dungeons come from player guides. See [docs/dungeons.md](docs/dungeons.md).

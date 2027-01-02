@@ -17,15 +17,16 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 372px;min-height:100vh}
 aside{background:var(--side);padding:28px 24px 48px}
 h1{font-size:34px;line-height:1.08;margin:0 0 10px;font-weight:500}h2{font-size:19px;font-weight:500;margin:26px 0 2px}p{margin:0;color:var(--dim)}
 .list{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;margin-top:10px}
-.list button{text-align:left;padding:0 12px;border-radius:6px;background:#2f363c}.list button:hover{background:#3a434a}.list [aria-pressed=true]{background:var(--hi);color:#1b1508}
+.list button{text-align:left;padding:0 12px;border-radius:6px;background:#2f363c}.list button:hover{background:#3a434a}.list [aria-pressed=true],.list [aria-pressed=true]:hover{background:var(--hi);color:#1b1508}#at{margin:14px 0 34px}
 #tip{position:fixed;max-width:270px;background:#0b0d10f2;border-radius:6px;padding:9px 12px;font-size:14px;line-height:1.4;pointer-events:none;z-index:5;display:none}
 @media(max-width:860px){main{display:block}.stage{height:auto;grid-template-rows:auto auto;z-index:2;box-shadow:0 10px 24px #0007}#view{height:min(96vw,56vh)}.act{padding:6px 10px 12px;gap:6px}.act button{padding:0 14px}aside{padding:22px 18px 40px}h1{font-size:28px}}
 </style></head><body><main>
 <section class="stage"><div id="view"><canvas id="gl"></canvas><canvas id="words" aria-label="The Trinket Helper panel"></canvas><div id="wait">Starting the add-on…</div></div>
 <div class="act"><button id="swap">Swap</button><button id="use">Use</button><button id="ready">Ready again</button><button id="fold" aria-pressed="false">Collapse</button><button id="mount" aria-pressed="false">Mount</button><button id="auto" aria-pressed="true">Play by itself</button></div></section>
-<aside><h1>Every theme, redrawn to move</h1><p>This is the real add-on running in the page. Everything on the panel works: click a small trinket to swap it in, click a big one to use it, open its settings with the gear, or click the question mark to play the new demo.</p>
-<h2>The classes and the originals</h2><p>New animations on all twelve. Their looks are unchanged.</p><div class="list" id="a"></div>
-<h2>Living themes</h2><p>The twenty you picked.</p><div class="list" id="b"></div></aside></main><div id="tip"></div>
+<aside><h1>Auto ranking</h1><p>Walk into a place and wait a few seconds. If your trinket is wasted there, a card suggests a better one. Or press Set order on the panel, then Pick enemy, to choose what you're farming.</p><div class="list" id="go"></div><p id="at" aria-live="polite">You're in Azshara.</p>
+<h1>The panel</h1><p>This is the real add-on running in the page. Everything on the panel works: click a small trinket to swap it in, click a big one to use it, open its settings with the gear, or click the question mark to play the demo.</p>
+<h2>The classes and the originals</h2><div class="list" id="a"></div>
+<h2>Living themes</h2><div class="list" id="b"></div></aside></main><div id="tip"></div>
 <script src="lua.js"></script><script src="pictures.js"></script><script src="fonts.js"></script><script src="addon.js"></script>
 <script>
 {const $=i=>document.getElementById(i),view=$('view'),cv=$('gl'),wc=$('words'),cx=wc.getContext('2d'),tip=$('tip');
@@ -89,6 +90,11 @@ const mea=document.createElement('canvas').getContext('2d');
  let small=false;$('fold').onclick=()=>{small=!small;g.FOLD(small);$('fold').textContent=small?'Open':'Collapse'};
  let up=false;$('mount').onclick=()=>{busy();up=!up;L('W.mounted='+up);$('mount').textContent=up?'Get off':'Mount'};
  let auto=!matchMedia('(prefers-reduced-motion: reduce)').matches;const sa=()=>$('auto').setAttribute('aria-pressed',auto);sa();$('auto').onclick=()=>{auto=!auto;sa()};
+ const places=[['City of Dalaran',2959,'Most enemies here are immune to arcane.'],['Blackrock Spire',229,'Full of orcs.'],['Stratholme',329,'Undead.'],['Alcaz Prison',2994,'Naga and humans.'],['Azshara',0,'Outdoors. Fight something to teach it.']];
+ const went=(b,t)=>{$('at').textContent=t;document.querySelectorAll('#go button').forEach(q=>q.setAttribute('aria-pressed',q===b))};
+ const wear=()=>L('if not TrinketHelperCharDB.auto and W.worn[13]~=1 and W.worn[14]~=1 then for b=0,4 do for s,i in pairs(W.bag[b]) do if i==1 then W.bag[b][s],W.worn[13]=W.worn[13],1 end end end Fire("PLAYER_EQUIPMENT_CHANGED",13) Fire("BAG_UPDATE_DELAYED") end');
+ places.forEach(([n,m,t])=>{const b=document.createElement('button');b.textContent=m?n:'Leave, to Azshara';b.onclick=()=>{if(auto)$('auto').click();wear();g.GO(n,m);went(b,`You're in ${n}. ${t}`)};$('go').append(b)});
+ {const b=document.createElement('button');b.textContent='Fight 2 naga outdoors';b.onclick=()=>{if(auto)$('auto').click();g.GO('Dustwallow Marsh',0);went(b,"You're in Dustwallow Marsh, fighting naga.");let k=0;const f=()=>{L(`FIGHT("Humanoid","Strashaz Warrior",${900+k})`);if(++k<3)setTimeout(f,1500)};setTimeout(f,900)};$('go').append(b)}
  const at=e=>{const r=view.getBoundingClientRect();return[(e.clientX-r.left)/scale+box[0],(e.clientY-r.top)/scale+box[1]]};
  wc.onpointermove=e=>{if(e.pointerType==='touch')return;const q=at(e);wc.style.cursor=g.MOVE(...q)?'pointer':'';tip.style.left=Math.min(innerWidth-290,e.clientX+18)+'px';tip.style.top=Math.min(innerHeight-130,e.clientY+18)+'px'};wc.onpointerleave=()=>g.LEAVE();
  wc.onclick=e=>{const q=at(e);if(g.CLICK(...q,'LeftButton',e.shiftKey)){busy();const th=L('return TrinketHelperDB.style');mark(th);small=L('return TrinketHelperDB.mini==true');$('fold').textContent=small?'Open':'Collapse'}};wc.oncontextmenu=e=>{e.preventDefault();g.CLICK(...at(e),'RightButton',false);busy()};

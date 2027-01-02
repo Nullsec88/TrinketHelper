@@ -1,10 +1,8 @@
 -- Made by tools/enemies/tags.py. Don't edit by hand.
--- What you meet in each dungeon, in percent of its enemies, and what share of them is immune to a kind of damage.
+-- list: what you meet in each dungeon, in percent of its enemies, and what share of them is immune to a kind of damage.
 -- guide = true: from guides, so 60 means most, 30 many and 10 a few. bosses = true: percent of the bosses.
 -- The rest is counted from old Classic.
-local _, TH = ...
-TH = type(TH) == "table" and TH or {}
-TH.Dungeons = {
+TrinketHelperPlaces = { list = {
   [389] = { name = "Ragefire Chasm", who = { Humanoid = 82, Orc = 47, Elemental = 10, Beast = 8 }, immune = { Nature = 10 } },
   [3065] = { name = "The Hall of Thanes", who = { Humanoid = 60, Dwarf = 60, Undead = 30, Elemental = 10 }, immune = {}, guide = true },
   [2999] = { name = "Ruins of Lordaeron", who = { Undead = 60 }, immune = {}, guide = true },
@@ -36,9 +34,7 @@ TH.Dungeons = {
   [2981] = { name = "Hyjal Summit", who = { Humanoid = 62, Undead = 15, Elemental = 15, Dragonkin = 15, Giant = 8 }, immune = {}, bosses = true },
   [249] = { name = "Onyxia's Lair", who = { Dragonkin = 100 }, immune = { Fire = 20 } },
   [3052] = { name = "The Barrow Deeps", who = { Humanoid = 30, Demon = 20, Beast = 20, Giant = 10, Elemental = 10 }, immune = {}, bosses = true },
-}
--- Enemies that belong to a group the game has no type for.
-TH.Groups = {
+}, groups = { -- enemies in a group the game has no type for
   Aquatic = { 3653, 3674, 4815, 4821, 4822, 4823, 4824, 4825, 4827, 4829, 4830, 4887, 5053, 12207, 13596, 13599 },
   Dinosaur = { 13323 },
   Dwarf = { 1720, 4847, 4848, 4849, 6212, 6228, 7011, 7012, 7030, 7076, 7077, 7290, 7291, 7309, 7396, 7397, 8889, 8890, 8891, 8892, 8893, 8894, 8895, 8896, 8897, 8898, 8899, 8900, 8901, 8902, 8903, 8904, 8916, 8920, 8983, 9018, 9019, 9033, 9041, 9056, 9319, 9956 },
@@ -52,4 +48,23 @@ TH.Groups = {
   Satyr = { 4798, 4799, 11451, 11452, 11453, 11454, 11455, 11456, 11457, 11490, 11492, 11519, 11790, 11791, 11792, 12236 },
   Troll = { 5256, 5259, 5267, 5270, 5271, 5273, 5648, 5649, 5650, 5710, 5712, 5713, 5714, 5715, 5716, 5717, 7246, 7247, 7267, 7271, 7272, 7274, 7795, 7797, 8127, 8318, 9236, 9237, 9239, 9240, 9241, 9265, 9266, 9267, 9268, 9269, 10080, 10082 },
   Worgen = { 2529, 3851, 3853, 3854, 3855, 3857, 3859, 3886, 3914, 3927, 4279 },
-}
+}, words = { -- the same, from words in the name
+  Naga = { types = "Humanoid", "naga", "strashaz", "spitelash", "wrathtail", "slitherblade", "daggerspine", "hatecrest", "stormscale", "brinescale" },
+  Satyr = { types = "Demon", "satyr", "bleakheart", "jadefire", "legashi", "haldarr", "xavian", "hatefury", "felmusk", "fallenroot", "putridus", "wildspawn" },
+  Murloc = { types = "Humanoid", "murloc", "bluegill", "saltscale", "mudsnout", "greymist", "mirefin", "blindlight", "puddlejumper" },
+  Troll = { types = "Humanoid Undead", "troll", "bloodscalp", "skullsplitter", "vilebranch", "witherbark", "mossflayer", "sandfury", "smolderthorn", "atal'ai", "frostmane", "gurubashi", "hakkari", "zandalar", "shadowtooth", "winterax" },
+  Orc = { types = "Humanoid", "orc", "blackrock", "dragonmaw", "bloodaxe", "firebrand", "blackhand", "scarshield" },
+  Ogre = { types = "Humanoid", "ogre", "boulderfist", "mo'grosh", "dustbelcher", "gordunni", "gordok", "krol'dok", "spirestone", "dunemaul", "stonemaul", "crushridge", "deadwind" },
+  Gnome = { types = "Humanoid", "gnome", "leprous" },
+  Dwarf = { types = "Humanoid", "dwarf", "shadowforge", "anvilrage", "doomforge", "earthen" },
+  Worgen = { types = "Humanoid", "worgen", "shadowfang", "nightbane", "moonrage" },
+  Furbolg = { types = "Humanoid", "furbolg", "timbermaw", "blackmaw", "gnarlpine", "thistlefur", "foulweald", "deadwood", "winterfall", "blackwood" },
+  Dinosaur = { types = "Beast", "raptor", "ravasaur", "devilsaur", "pterrordax", "diemetradon", "stegodon", "titanosaur", "direhorn", "riptooth" },
+  Plant = { types = "Elemental None", "lasher", "bloodpetal", "treant", "shambler", "tangler" },
+  Aquatic = { types = "Beast", "crab", "crustacean", "crawler", "makrura", "threshadon", "shark", "crocolisk", "snapjaw", "turtle", "hydra", "thresher" },
+  Elf = { types = "Humanoid Undead", "highborne", "eldreth", "elf", "elven" },
+}, cant = { -- what single enemies are immune to: fire 4, nature 8, frost 16, shadow 32, arcane 64
+  [3851] = 16, [3855] = 32, [3674] = 8, [6220] = 16, [7079] = 16, [5709] = 8, [5719] = 8, [5722] = 8, [6488] = 32, [9816] = 4,
+  [8909] = 4, [8910] = 4, [8911] = 4, [9016] = 4, [9017] = 4, [9156] = 4, [9938] = 4, [10184] = 4, [10485] = 124, [11784] = 8,
+  [12201] = 8, [12237] = 8, [11321] = 8, [11480] = 64, [11483] = 64, [11484] = 64, [13022] = 8, [13280] = 16, [14399] = 64, [14400] = 64,
+} }

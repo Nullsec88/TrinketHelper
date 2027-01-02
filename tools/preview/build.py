@@ -9,7 +9,7 @@ import subprocess
 import base64,glob,io,json,os,re,shutil; from PIL import Image
 os.chdir(os.path.dirname(os.path.abspath(__file__))); N='../..'; A=N+'/TrinketHelper/art/'; S='site/'; b64=lambda b:base64.b64encode(b).decode()
 os.makedirs(S+'art',exist_ok=True); [os.remove(f) for f in glob.glob(S+'art/*')]
-CODE=('bridge.lua','game.lua',N+'/TrinketHelper/Themes.lua')
+CODE=('bridge.lua','game.lua',N+'/TrinketHelper/Themes.lua',N+'/TrinketHelper/Dungeons.lua',N+'/TrinketHelper/Damage.lua')
 code=[open(N+'/tests/stub.lua').read().split('-- The game loads the living themes')[0]]+[open(f).read() for f in CODE]+[open(N+'/TrinketHelper/Changelog.lua').read(),open(N+'/TrinketHelper/TrinketHelper.lua').read()]
 open(S+'addon.js','w').write('// The add-on itself (Themes.lua, TrinketHelper.lua) and the small pretend game it runs in.\nconst LUA='+json.dumps(code,ensure_ascii=False,indent=0).replace('</','<\\/')+';\nconst WASM="'+b64(open('node_modules/wasmoon-lua5.1/dist/liblua5.1.wasm','rb').read())+'";\n')
 open('entry.js','w').write("export { Lua } from 'wasmoon-lua5.1';")

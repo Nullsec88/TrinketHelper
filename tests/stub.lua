@@ -91,7 +91,7 @@ end
 function CreateFrame(k,n,p,t) local o=obj(k,n,p); if t and t:find("Secure") then o.prot=true; p.prot=true end return o end
 CreateFont=function(n) return obj("Font",n) end
 UIParent=obj("Frame","UIParent"); Minimap=obj("Frame","Minimap"); GameTooltip=obj("Tip","GameTooltip") UIParent.w=1600
-function Fire(e) for i=1,#frames do local f=frames[i]; if f.ev[e] and f.scripts.OnEvent then f.scripts.OnEvent(f,e) end end end
+function Fire(e,...) for i=1,#frames do local f=frames[i]; if f.ev[e] and f.scripts.OnEvent then f.scripts.OnEvent(f,e,...) end end end
 function ClickB(o,b) if o.scripts.OnClick then o.scripts.OnClick(o,b,false) end for _,f in ipairs(o.hooks.PostClick or {}) do f(o,b,false) end end
 function Hover(o) for _,f in ipairs(o.hooks.OnEnter or {}) do f(o) end if o.scripts.OnEnter then o.scripts.OnEnter(o) end end
 function At(d,f) table.insert(W.timers,{t=W.time+d,f=f}) end
@@ -150,8 +150,21 @@ function NextPart() local at={["The panel"]=1,Profiles=2,Mounting=3,Ranked=4}; l
 SetItemRef=function() end hooksecurefunc=hooksecurefunc or function(n,f) local o=_G[n] _G[n]=function(...) o(...) f(...) end end
 IsMounted=function() return W.mounted or false end UnitOnTaxi=function() return W.taxi or false end
 
+-- Where you are and what you've targeted. W.place={name,kind,map} W.foe={kind=,name=,id=,hidden=}
+strsplit=function(sep,s) local t={} for x in (s..sep):gmatch("(.-)"..sep) do t[#t+1]=x end return unpack(t) end
+W.zone="Durotar" GetRealZoneText=function() return W.place and W.place[1] or W.zone end
+GetInstanceInfo=function() local p=W.place if p then return p[1],p[2],1,"Normal",5,0,false,p[3] end return "Kalimdor","none",0,"",0,0,false,1 end
+UnitLevel=function() return W.level or 60 end
+local SECRET={} issecretvalue=function(v) return v==SECRET end
+UnitExists=function() return W.foe~=nil end UnitCanAttack=function() return W.foe~=nil end UnitIsPlayer=function() return false end
+UnitCreatureType=function() return W.foe.hidden and SECRET or W.foe.kind end UnitName=function() return W.foe and (W.foe.hidden and SECRET or W.foe.name) or "You" end
+W.guid=0 UnitGUID=function() return W.foe.hidden and SECRET or "Creature-0-1-2-3-"..(W.foe.id or 1).."-"..W.foe.n end
+function Foe(kind,name,id,hidden) W.guid=W.guid+1; W.foe=kind and {kind=kind,name=name,id=id,hidden=hidden,n=W.guid} or nil; Fire("PLAYER_TARGET_CHANGED") end
+function Hit(school,immune) Fire("UNIT_COMBAT","target",immune and "IMMUNE" or "WOUND","",SECRET,school or 1) end
+
 -- The game loads the living themes before the main file.
 do local f=assert(io.open((ROOTDIR or "").."TrinketHelper/Themes.lua")); local src=f:read("*a"); f:close(); assert(loadstring(src,"@Themes.lua"))() end
+for _,n in ipairs{"Dungeons","Damage"} do local f=assert(io.open((ROOTDIR or "").."TrinketHelper/"..n..".lua")); local src=f:read("*a"); f:close(); assert(loadstring(src,"@"..n..".lua"))() end
 geterrorhandler=function() return function(e) error(e,0) end end
 -- Painting every step of the long tests takes most of their time, so they paint every sixth. tests_live.lua paints them all.
 if not PAINTALL then local T,n,sum=TrinketHelperThemes,0,0; local live=T.Live; T.Live=function(dt,m) n=n+1; sum=sum+dt; if n%6==0 or not m then live(sum,m); sum=0 end end end

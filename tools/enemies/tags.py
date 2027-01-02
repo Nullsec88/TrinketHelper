@@ -53,15 +53,39 @@ for m, v in BOSSES.items(): D[m] = (*v, 'bosses')
 order = sorted(D, key=lambda m: [int(x) for x in D[m][1].split('-')][:1] + [D[m][0]])
 q = lambda s: '"' + s.replace('"', '\\"') + '"'
 tab = lambda t: '{ ' + ', '.join(f'{k} = {v}' for k, v in t.items()) + ' }' if t else '{}'
-lua = ['-- Made by tools/enemies/tags.py. Don\'t edit by hand.', '-- What you meet in each dungeon, in percent of its enemies, and what share of them is immune to a kind of damage.',
-       '-- guide = true: from guides, so 60 means most, 30 many and 10 a few. bosses = true: percent of the bosses.\n-- The rest is counted from old Classic.', 'local _, TH = ...', 'TH = type(TH) == "table" and TH or {}', 'TH.Dungeons = {']
+# Words in an enemy's name that give its group away, out in the world and for enemies Classic didn't have.
+# The type keeps a Blackrock Worg from counting as an orc. None = the game says "Not specified".
+WORDS = {
+ 'Naga': ('Humanoid', "naga strashaz spitelash wrathtail slitherblade daggerspine hatecrest stormscale brinescale"),
+ 'Satyr': ('Demon', "satyr bleakheart jadefire legashi haldarr xavian hatefury felmusk fallenroot putridus wildspawn"),
+ 'Murloc': ('Humanoid', "murloc bluegill saltscale mudsnout greymist mirefin blindlight puddlejumper"),
+ 'Troll': ('Humanoid Undead', "troll bloodscalp skullsplitter vilebranch witherbark mossflayer sandfury smolderthorn atal'ai frostmane gurubashi hakkari zandalar shadowtooth winterax"),
+ 'Orc': ('Humanoid', "orc blackrock dragonmaw bloodaxe firebrand blackhand scarshield"),
+ 'Ogre': ('Humanoid', "ogre boulderfist mo'grosh dustbelcher gordunni gordok krol'dok spirestone dunemaul stonemaul crushridge deadwind"),
+ 'Gnome': ('Humanoid', "gnome leprous"), 'Dwarf': ('Humanoid', "dwarf shadowforge anvilrage doomforge earthen"),
+ 'Worgen': ('Humanoid', "worgen shadowfang nightbane moonrage"),
+ 'Furbolg': ('Humanoid', "furbolg timbermaw blackmaw gnarlpine thistlefur foulweald deadwood winterfall blackwood"),
+ 'Dinosaur': ('Beast', "raptor ravasaur devilsaur pterrordax diemetradon stegodon titanosaur direhorn riptooth"),
+ 'Plant': ('Elemental None', "lasher bloodpetal treant shambler tangler"),
+ 'Aquatic': ('Beast', "crab crustacean crawler makrura threshadon shark crocolisk snapjaw turtle hydra thresher"),
+ 'Elf': ('Humanoid Undead', "highborne eldreth elf elven"),
+}
+BIT = {'Holy': 2, 'Fire': 4, 'Nature': 8, 'Frost': 16, 'Shadow': 32, 'Arcane': 64}
+lua = ['-- Made by tools/enemies/tags.py. Don\'t edit by hand.', '-- list: what you meet in each dungeon, in percent of its enemies, and what share of them is immune to a kind of damage.',
+       '-- guide = true: from guides, so 60 means most, 30 many and 10 a few. bosses = true: percent of the bosses.', '-- The rest is counted from old Classic.',
+       'TrinketHelperPlaces = { list = {']
 for m in order:
     a, lv, w, i, _, g = D[m]; lua.append(f'  [{m}] = {{ name = {q(a)}, who = {tab(w)}, immune = {tab(i)}{f", {g} = true" if g else ""} }},')
-lua += ['}', '-- Enemies that belong to a group the game has no type for.', 'TH.Groups = {']
+lua += ['}, groups = { -- enemies in a group the game has no type for']
 by = defaultdict(list)
 for k, g in ids.items(): by[g].append(k)
 for g in sorted(by): lua.append(f'  {g} = {{ {", ".join(map(str, sorted(by[g])))} }},')
-lua += ['}', '']
+lua += ['}, words = { -- the same, from words in the name']
+for g, (t, w) in WORDS.items(): lua.append(f'  {g} = {{ types = {q(t)}, {", ".join(q(x) for x in w.split())} }},')
+lua += ['}, cant = { -- what single enemies are immune to: fire 4, nature 8, frost 16, shadow 32, arcane 64']
+line = [f'[{int(r["creature"])}] = {sum(BIT[s] for s in r["immune"].split())}' for r in csv.DictReader(open(sys.argv[1])) if r['immune']]
+for k in range(0, len(line), 10): lua.append('  ' + ', '.join(line[k:k+10]) + ',')
+lua += ['} }', '']
 open(os.path.join(ROOT, 'TrinketHelper', 'Dungeons.lua'), 'w').write('\n'.join(lua))
 words = lambda t, g: ', '.join(f'{k} ({ {60:"most",30:"many",10:"a few"}[v] if g == 'guide' else str(v)+"%"})' for k, v in t.items()) or 'none known'
 md = ['# What you meet in each dungeon', '', 'Made by `tools/enemies/tags.py`. Percentages are counted from old Classic, and Forever may have changed some. Words such as "most" come from player guides.', 'Groups such as Naga or Dwarf are also counted in their main type, so the numbers add up to more than 100%.', '', '| Dungeon | Level | Enemies | Immune to | Source |', '|---|---|---|---|---|']

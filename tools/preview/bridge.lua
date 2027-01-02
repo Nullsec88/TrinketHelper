@@ -34,7 +34,7 @@ RectNow=rect
 local seen,alphas={},{}
 local function vis(o) if not o then return true end local v=seen[o] if v==nil then v=o.shown and vis(o.parent) or false seen[o]=v end return v end
 local function alpha(o) if not o then return 1 end local a=alphas[o] if not a then a=(o.r.SetAlpha and o.r.SetAlpha[1] or 1)*alpha(o.parent) alphas[o]=a end return a end
-local SO={BACKGROUND=0,LOW=1,MEDIUM=2,HIGH=3,DIALOG=4,TOOLTIP=5}
+local SO={BACKGROUND=0,LOW=1,MEDIUM=2,HIGH=3,DIALOG=4,FULLSCREEN=5,FULLSCREEN_DIALOG=6,TOOLTIP=7}
 local LO={BACKGROUND=0,BORDER=1,ARTWORK=2,OVERLAY=3,HIGHLIGHT=4}
 local function strata(f) while f do if f.strata then return SO[f.strata] end f=f.parent end return 2 end
 local known,order,level=0,{},{}
@@ -121,4 +121,4 @@ function SWAP() turn=turn+1 local t={} for i=1,36 do local s=_G["TrinketDeckSpot
 function FOLD(on) if (TrinketHelperDB.mini==true)~=on then ClickB(TrinketDeckFold,"LeftButton") TIPHIDE() end end
 function THEME(key) for i=1,40 do local b=_G["TrinketDeckStyle"..i] if b and b.style==key then ClickB(b,"LeftButton") end end end
 function THEMES() local t={} for i=1,40 do local b=_G["TrinketDeckStyle"..i] if b then t[#t+1]=b.style.."\t"..b.label.text end end return concat(t,"\n") end
-function VIEW() local x0,y0,x1,y1=0,0,308,276 cache={} for _,n in ipairs{"TrinketDeckOptions","TrinketDeckRanks","TrinketDeckCard","TrinketDeckTour","TrinketHelperWhatsNew","TrinketHelperLink"} do local o=_G[n] if o and vis(o) then local x,y,w,h=rect(o) if x<x0 then x0=x end if y<y0 then y0=y end if x+w>x1 then x1=x+w end if y+h>y1 then y1=y+h end end end local b=TrinketDeckFrame:GetHeight() BOX(x0,y0,x1,y1) end
+function VIEW() local x0,y0,x1,y1=0,0,308,276 cache={} for _,n in ipairs{"TrinketDeckOptions","TrinketDeckRanks","TrinketDeckCard","TrinketDeckTour","TrinketHelperWhatsNew","TrinketHelperLink","TrinketHelperTip","TrinketHelperFoes"} do local o=_G[n] if o and vis(o) then local x,y,w,h=rect(o) if x<x0 then x0=x end if y<y0 then y0=y end if x+w>x1 then x1=x+w end if y+h>y1 then y1=y+h end end end local b=TrinketDeckFrame:GetHeight() BOX(x0,y0,x1,y1) end
