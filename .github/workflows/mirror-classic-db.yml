@@ -1,0 +1,30 @@
+name: Keep our copy of Classic-DB up to date
+# Classic-DB (github.com/cmangos/classic-db) is the open list of Classic enemies the dungeon tags are made from.
+# Once a week this looks for a newer one. Our copy lives on the branch classic-db, the one before it on
+# classic-db-previous. If theirs is gone, empty or broken, this stops and our copy stays exactly as it was.
+on:
+  schedule:
+    - cron: '23 9 * * 1'
+  workflow_dispatch:
+    inputs:
+      again:
+        description: Copy it again even if ours is already the newest
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: mirror-classic-db
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start a throwaway database
+        run: sudo systemctl start mysql.service
+      - name: Check for a newer version and copy it
+        env:
+          MYSQL: mysql -uroot -proot
+          AGAIN: ${{ inputs.again && '1' || '' }}
+        run: bash tools/enemies/mirror.sh
